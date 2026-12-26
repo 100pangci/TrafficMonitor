@@ -34,6 +34,8 @@ static bool GetWindowRectInParent(HWND hWnd, HWND hParent, CRect& rect)
 
 void CWin11TaskbarDlg::AdjustTaskbarWndPos(bool force_adjust)
 {
+    if (m_hTaskbar == nullptr || !::IsWindow(m_hTaskbar) || m_rcTaskbar.IsRectEmpty())
+        return;
     CRect rc_notify = GetTaskbarChildRect(m_hTaskbar, L"TrayNotifyWnd", m_hNotify);
     CRect rc_start = GetTaskbarChildRect(m_hTaskbar, L"Start", m_hStart);
     //将坐标转换为相对于任务栏左上角的位置
