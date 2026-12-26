@@ -928,20 +928,24 @@ void CTaskBarDlg::CalculateWindowSize()
         m_window_width = 0;
         m_window_height = 0;
         CRect item_rect;
+        //所有标签中最大的宽度即为窗口宽度，竖排任务栏不能超出任务栏宽度
         for (auto iter = m_item_widths.begin(); iter != m_item_widths.end(); ++iter)
         {
-            //所有标签中最大的宽度即为窗口宽度
             if (m_window_width < iter->item_width.TotalWidth())
                 m_window_width = iter->item_width.TotalWidth();
-
+        }
+        const int available_width = max(DPI(1), m_rcTaskbar.Width() - DPI(4));
+        if (m_window_width > available_width)
+            m_window_width = available_width;
+        for (auto iter = m_item_widths.begin(); iter != m_item_widths.end(); ++iter)
+        {
             const int item_height = iter->IsDoubleLineExclusive() ? double_line_height : line_height;
 
             //计算矩形区域
             item_rect.top = m_window_height;
             item_rect.bottom = item_rect.top + item_height;
-            int item_width = min(m_window_width, m_rcTaskbar.Width() - DPI(2));
             item_rect.left = 0;
-            item_rect.right = item_rect.left + item_width;
+            item_rect.right = item_rect.left + min(m_window_width, m_rcTaskbar.Width() - DPI(2));
             m_item_rects[*iter] = item_rect;
 
             m_window_height += item_height;
