@@ -1,9 +1,5 @@
-﻿#ifdef TRAFFICMONITOR_PING_TEST
-#include <winsock2.h>
+﻿#include <winsock2.h>
 #include <windows.h>
-#else
-#include "stdafx.h"
-#endif
 #include "PingHelper.h"
 #include <iphlpapi.h>
 #include <icmpapi.h>

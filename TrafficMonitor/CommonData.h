@@ -420,7 +420,7 @@ struct GeneralSettingData
     //网络延迟（ping）设置
     bool ping_enabled{ false };
     int ping_target{ 0 };                       //监控目标。0:阿里DNS(223.5.5.5); 1:谷歌DNS(8.8.8.8); 2:自定义
-    std::wstring ping_custom_ip{ PING_TARGET_ALIDNS }; //自定义的IP地址
+    std::wstring ping_custom_ip; //自定义的IP地址
     int ping_interval{ 15 };                    //ping的间隔（秒），默认15秒
 };
 
