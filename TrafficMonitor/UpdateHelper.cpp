@@ -13,48 +13,33 @@ CUpdateHelper::~CUpdateHelper()
 {
 }
 
-void CUpdateHelper::SetUpdateSource(UpdateSource update_source)
-{
-    m_update_source = update_source;
-}
-
 bool CUpdateHelper::CheckForUpdate()
 {
     wstring version_info;
-    //使用GitHub更新源
-    if (m_update_source == UpdateSource::GitHubSource)
+    if (CCommon::GetURL(L"https://raw.githubusercontent.com/100pangci/TrafficMonitor/master/version_utf8.info", version_info, true))     //获取版本信息
     {
-        if (CCommon::GetURL(L"https://raw.githubusercontent.com/100pangci/TrafficMonitor/master/version_utf8.info", version_info, true))     //获取版本信息
-        {
-            m_row_data = true;
-        }
-        else if (CCommon::GetURL(L"https://github.com/100pangci/TrafficMonitor/blob/master/version_utf8.info", version_info, true))      //获取版本信息
-        {
-            m_row_data = false;
-        }
-        else
-        {
-            return false;
-        }
-
-        if (!m_row_data)
-        {
-            size_t index = version_info.find(L"﻿&lt;version&gt;");
-            if (index != std::wstring::npos)
-                version_info = version_info.substr(index);
-
-            CString str_version_info = version_info.c_str();
-            str_version_info.Replace(L"&lt;", L"<");
-            str_version_info.Replace(L"&gt;", L">");
-
-            version_info = str_version_info;
-        }
+        m_row_data = true;
     }
-    //使用Gitee更新源
+    else if (CCommon::GetURL(L"https://github.com/100pangci/TrafficMonitor/blob/master/version_utf8.info", version_info, true))      //获取版本信息
+    {
+        m_row_data = false;
+    }
     else
     {
-        if (!CCommon::GetURL(L"https://raw.githubusercontent.com/100pangci/TrafficMonitor/master/version_utf8.info", version_info, true))     //获取版本信息
-            return false;
+        return false;
+    }
+
+    if (!m_row_data)
+    {
+        size_t index = version_info.find(L"﻿&lt;version&gt;");
+        if (index != std::wstring::npos)
+            version_info = version_info.substr(index);
+
+        CString str_version_info = version_info.c_str();
+        str_version_info.Replace(L"&lt;", L"<");
+        str_version_info.Replace(L"&gt;", L">");
+
+        version_info = str_version_info;
     }
 
     ParseUpdateInfo(version_info);
@@ -82,7 +67,6 @@ void CUpdateHelper::ParseUpdateInfo(wstring version_info)
         }
     }
 
-    wstring str_source_tag = (m_update_source == UpdateSource::GitHubSource ? L"GitHub" : L"Gitee");
     wstring str_link_tag, str_link_tag_x64, str_link_tag_arm64ec;
 #ifdef WITHOUT_TEMPERATURE
     str_link_tag = L"link_without_temperature";
@@ -93,23 +77,14 @@ void CUpdateHelper::ParseUpdateInfo(wstring version_info)
     str_link_tag_x64 = L"link_x64";
     str_link_tag_arm64ec = L"link_arm64ec";
 #endif
-    m_link64 = version_xml.GetNode(str_link_tag_x64.c_str(), str_source_tag.c_str());
-    m_link = version_xml.GetNode(str_link_tag.c_str(), str_source_tag.c_str());
-    m_link_arm64ec = version_xml.GetNode(str_link_tag_arm64ec.c_str(), str_source_tag.c_str());
+    m_link64 = version_xml.GetNode(str_link_tag_x64.c_str(), L"GitHub");
+    m_link = version_xml.GetNode(str_link_tag.c_str(), L"GitHub");
+    m_link_arm64ec = version_xml.GetNode(str_link_tag_arm64ec.c_str(), L"GitHub");
 
-    // Validate all download URLs: must use HTTPS and originate from a trusted domain.
-    // This prevents a network-level attacker from injecting plain-HTTP or off-domain
-    // download links via a tampered update manifest (MITM / supply-chain protection).
+    // Only accept release assets from this repository.
     auto IsValidDownloadUrl = [](const std::wstring& url) -> bool {
-        if (url.empty())
-            return true;
-        // Enforce HTTPS scheme
-        if (url.compare(0, 8, L"https://") != 0)
-            return false;
-        // Enforce trusted hosting domains (GitHub or Gitee)
-        const std::wstring host = url.substr(8);
-        return (host.compare(0, 11, L"github.com/") == 0 ||
-                host.compare(0, 10, L"gitee.com/") == 0);
+        const std::wstring prefix = L"https://github.com/100pangci/TrafficMonitor/releases/download/";
+        return url.empty() || url.compare(0, prefix.size(), prefix) == 0;
     };
 
     if (!IsValidDownloadUrl(m_link) || !IsValidDownloadUrl(m_link64) || !IsValidDownloadUrl(m_link_arm64ec))

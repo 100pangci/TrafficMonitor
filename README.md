@@ -2,10 +2,10 @@
 
 [![Badge](https://img.shields.io/badge/link-996.icu-%23FF4D5B.svg?style=flat-square)](https://996.icu/#/en_US)
 [![LICENSE](https://img.shields.io/badge/license-Anti%20996-blue.svg?style=flat-square)](https://github.com/996icu/996.ICU/blob/master/LICENSE)
-[![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/zhongyang219/TrafficMonitor/main.yml?branch=master&label=Release%20CI&logo=github&style=flat-square)](https://github.com/zhongyang219/TrafficMonitor/actions?query=workflow:"Release+CI")
-[![GitHub release](https://img.shields.io/github/release/zhongyang219/TrafficMonitor.svg?style=flat-square)](https://github.com/zhongyang219/TrafficMonitor/releases/latest)
+[![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/100pangci/TrafficMonitor/main.yml?label=Release%20CI&logo=github&style=flat-square)](https://github.com/100pangci/TrafficMonitor/actions/workflows/main.yml)
+[![GitHub release](https://img.shields.io/github/v/release/100pangci/TrafficMonitor.svg?style=flat-square)](https://github.com/100pangci/TrafficMonitor/releases/latest)
 
-<a href="https://hellogithub.com/repository/5ef48af2b2794d4798b17d6539ec7305" target="_blank"><img src="https://api.hellogithub.com/v1/widgets/recommend.svg?rid=5ef48af2b2794d4798b17d6539ec7305&claim_uid=CeVqou2T1dIvfQP" alt="Featured｜HelloGitHub" style="width: 250px; height: 54px;" width="250" height="54" /></a>
+本仓库由 [100pangci](https://github.com/100pangci) 基于 [TrafficMonitor 原项目](https://github.com/zhongyang219/TrafficMonitor) 独立维护，提供标准版和 Lite 版。
 
 # TrafficMonitor 简介
 
@@ -13,17 +13,13 @@ Traffic Monitor是一款用于Windows平台的网速监控悬浮窗软件，可�
 
 # 相关链接：
 
-请[点击此处](https://github.com/zhongyang219/TrafficMonitor/releases/latest)下载TrafficMonitor的最新版本。
-
-备用链接：[百度网盘下载](https://pan.baidu.com/s/15PMt7s-ASpyDwtS__4cUhg) 提取码：`ou0m`
-
-国内用户如果遇到Github下载缓慢的问题，可以[点击此处](https://gitee.com/zhongyang219/TrafficMonitor)转到此项目在Gitee上的页面。
+请[点击此处](https://github.com/100pangci/TrafficMonitor/releases/latest)下载TrafficMonitor的最新版本。
 
 如果遇到问题，请[点击此处](./Help.md)查看常见问题。
 
-你也可以[点击此处](https://github.com/zhongyang219/TrafficMonitor/actions?query=workflow:"Release+CI")下载TrafficMonitor的预发行构建版本。
+在 [GitHub Actions](https://github.com/100pangci/TrafficMonitor/actions/workflows/main.yml) 查看本仓库的构建日志和构建产物。
 
-从1.80版本开始，TrafficMonitor加入了温度监控功能，如果你不需要温度监控功能，并且在使用1.80以上版本中遇到了问题，建议下载不含温度监控的版本（Lite版本）。（在Release页面找到文件名包含`Lite`的版本。）
+如不需要温度监控，请下载文件名中带有 `Lite` 的压缩包。
 
 TrafficMonitor依赖于Microsoft Visual C++ 运行环境，如果程序启动时提示“找不到MSVC*.dll”，请点击以下链接下载并安装Microsoft Visual C++ 运行环境。
 
@@ -31,7 +27,7 @@ TrafficMonitor依赖于Microsoft Visual C++ 运行环境，如果程序启动时
 
 # 版本说明
 
-TrafficMonitor提供了标准版和Lite版两种版本可用。标准版包含了所有的功能，Lite版本则不包含温度监控、显卡利用率、硬盘利用率等硬件监控功能。标准版运行需要管理员权限，而Lite版本则不需要。
+标准版内置温度监控，需要管理员权限。Lite 版无需管理员权限。两个版本都支持显示显卡和硬盘利用率。
 
 如果没有监控温度等硬件信息的需要，建议使用Lite版。
 
@@ -49,8 +45,6 @@ TrafficMonitor提供了标准版和Lite版两种版本可用。标准版包含�
 | 插件系统                      | ✔      | ✔      |
 | 主窗口更换皮肤                | ✔      | ✔      |
 | 需要管理员权限                | 是     | 否     |
-
-注：从1.86版本开始，TrafficMonitor Lite版也提供了显卡和硬盘利用率监控功能，相比标准版仅少了温度监控功能。后续TrafficMonitor中的温度监控功能将不再维护，TrafficMonitor将不再提供标准版，仅提供Lite版。温度监控功能已经迁移到了[硬件监控插件](https://github.com/zhongyang219/TrafficMonitorPlugins/blob/main/download/plugin_download.md#%E7%A1%AC%E4%BB%B6%E7%9B%91%E6%8E%A7%E6%8F%92%E4%BB%B6)，如果需要使用温度监控功能，请下载硬件监控插件。
 
 # 主要特性
 
@@ -136,11 +130,6 @@ TrafficMonitor支持将信息显示到任务栏。但是TrafficMonitor默认只�
 
 **[点击此处查看更新日志](./UpdateLog/update_log.md)**
 
-# 声明
+# 下载渠道
 
-域名`www.trafficmonitor.cn`和作者本人**没有任何关系**，TrafficMonitor目前并没有官网，任何所谓的“TrafficMonitor官网”都是盗版网站，请不要访问此类网站，也不要通过此类网站下载TrafficMonitor。TrafficMonitor仅通过以下渠道向用户提供：
-
-* [GitHub页面（github.com/zhongyang219/TrafficMonitor）](https://github.com/zhongyang219/TrafficMonitor)
-* [Gitee页面（gitee.com/zhongyang219/TrafficMonitor）](https://gitee.com/zhongyang219/TrafficMonitor)
-* [作者本人的百度网盘共享链接](https://pan.baidu.com/s/15PMt7s-ASpyDwtS__4cUhg) 提取码：`ou0m`
-
+本分支与 `www.trafficmonitor.cn` 无关。正式版本通过 [本仓库的 GitHub Releases](https://github.com/100pangci/TrafficMonitor/releases) 发布。使用文档、皮肤和插件仍沿用上游社区资源。

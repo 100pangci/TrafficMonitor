@@ -8,6 +8,7 @@
 		<link_without_temperature_x64>https://github.com/100pangci/TrafficMonitor/releases/download/V1.87/TrafficMonitor_V1.87_x64_Lite.zip</link_without_temperature_x64>
 		<link_without_temperature_arm64ec>https://github.com/100pangci/TrafficMonitor/releases/download/V1.87/TrafficMonitor_V1.87_arm64ec_Lite.zip</link_without_temperature_arm64ec>
 	</GitHub>
+	<!-- V1.87 clients read this legacy key by default in Simplified Chinese. Keep the GitHub links identical. -->
 	<Gitee>
 		<link>https://github.com/100pangci/TrafficMonitor/releases/download/V1.87/TrafficMonitor_V1.87_x86.zip</link>
 		<link_x64>https://github.com/100pangci/TrafficMonitor/releases/download/V1.87/TrafficMonitor_V1.87_x64.zip</link_x64>

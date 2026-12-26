@@ -89,13 +89,7 @@ int PluginVersion::GetSubVersion(size_t index) const
 bool CPluginUpdateHelper::CheckForUpdate()
 {
     m_latest_versions.clear();
-    std::wstring url;
-    //更新源为Gitee
-    if (theApp.m_general_data.update_source == 1)
-        url = L"https://gitee.com/zhongyang219/TrafficMonitorPlugins/raw/main/plugins_version.xml";
-    //更新源为Github
-    else
-        url = L"https://raw.githubusercontent.com/zhongyang219/TrafficMonitorPlugins/main/plugins_version.xml";
+    const std::wstring url = L"https://raw.githubusercontent.com/zhongyang219/TrafficMonitorPlugins/main/plugins_version.xml";
 
     //获取url内容
     std::string version_info;

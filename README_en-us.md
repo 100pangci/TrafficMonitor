@@ -2,10 +2,10 @@
 
 [![Badge](https://img.shields.io/badge/link-996.icu-%23FF4D5B.svg?style=flat-square)](https://996.icu/#/en_US)
 [![LICENSE](https://img.shields.io/badge/license-Anti%20996-blue.svg?style=flat-square)](https://github.com/996icu/996.ICU/blob/master/LICENSE)
-[![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/zhongyang219/TrafficMonitor/main.yml?branch=master&label=Release%20CI&logo=github&style=flat-square)](https://github.com/zhongyang219/TrafficMonitor/actions?query=workflow:"Release+CI")
-[![GitHub release](https://img.shields.io/github/release/zhongyang219/TrafficMonitor.svg?style=flat-square)](https://github.com/zhongyang219/TrafficMonitor/releases/latest)
+[![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/100pangci/TrafficMonitor/main.yml?label=Release%20CI&logo=github&style=flat-square)](https://github.com/100pangci/TrafficMonitor/actions/workflows/main.yml)
+[![GitHub release](https://img.shields.io/github/v/release/100pangci/TrafficMonitor.svg?style=flat-square)](https://github.com/100pangci/TrafficMonitor/releases/latest)
 
-<a href="https://hellogithub.com/repository/5ef48af2b2794d4798b17d6539ec7305" target="_blank"><img src="https://api.hellogithub.com/v1/widgets/recommend.svg?rid=5ef48af2b2794d4798b17d6539ec7305&claim_uid=CeVqou2T1dIvfQP" alt="Featured｜HelloGitHub" style="width: 250px; height: 54px;" width="250" height="54" /></a>
+This fork of [TrafficMonitor](https://github.com/zhongyang219/TrafficMonitor) is maintained independently by [100pangci](https://github.com/100pangci). Both Standard and Lite builds are available.
 
 # TrafficMonitor Introduction
 
@@ -13,25 +13,21 @@ TrafficMonitor is a network monitoring software with floating window feature for
 
 # Related Links
 
-Please [click here](https://github.com/zhongyang219/TrafficMonitor/releases/latest) to download the latest version of TrafficMonitor. 
-
-Alternate link: Download from [Baidu Netdisk](https://pan.baidu.com/s/15PMt7s-ASpyDwtS__4cUhg). Access code: `ou0m`  
-
-You can find the project page on Gitee by [clicking here](https://gitee.com/zhongyang219/TrafficMonitor)
+Please [click here](https://github.com/100pangci/TrafficMonitor/releases/latest) to download the latest version of TrafficMonitor.
 
 If you encounter any problems, please [click here](./Help_en-us.md) for frequently asked questions.  
 
-You can also [click here](https://github.com/zhongyang219/TrafficMonitor/actions?query=workflow:"Release+CI") to download the pre-release build version of TrafficMonitor.
+[GitHub Actions](https://github.com/100pangci/TrafficMonitor/actions/workflows/main.yml) provides build logs and artifacts for this fork.
 
-For version 1.80 and later, the temperature monitoring function has been added. If the user does not need the temperature monitoring function and encounters problems with version 1.80 or later, it is recommended to download the earlier version without the temperature monitor (Lite version). (You can find the `Lite` version on the Release page.)
+For a build without temperature monitoring, choose a ZIP file with `Lite` in its name.
 
-TrafficMonitor relies on the Microsoft Visual C++ operrating environment. If an error prompts "Cannot find MSVC*.dll" when the program starts, please click the link below to download and install the Microsoft Visual C++ operating environment.
+TrafficMonitor relies on the Microsoft Visual C++ operating environment. If an error prompts "Cannot find MSVC*.dll" when the program starts, please click the link below to download and install the Microsoft Visual C++ operating environment.
 
 [Download the latest supported version of Visual C++ Redistributable Package | Microsoft Docs](https://docs.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170)
 
 # Version description
 
-There are two versions of TrafficMonitor, the standard version and the Lite version. The standard version includes all the functions, while the Lite version does not include hardware monitoring functions such as temperature monitoring, GPU usage, and hard disk usage. The standard version requires administrator privilege to run, while the Lite version does not. 
+Standard includes built-in temperature monitoring and requires administrator privileges. Lite runs without elevation. Both editions can display GPU and disk usage.
 
 If there is no need to monitor the temperature and other hardware information, it is recommended to use the Lite version.
 
@@ -49,8 +45,6 @@ See below for the functions comparison of the two versions.
 | Plug-in system                                | ✔                | ✔            |
 | Change the skin of the main window            | ✔                | ✔            |
 | Administrator privilege required              | Yes              | No           |
-
-Note: Since version 1.86, the TrafficMonitor Lite version also provides monitoring functions for GPU and hard disk usage. Compared to the standard version, it only lacks the temperature monitoring function. The temperature monitoring function in subsequent versions of TrafficMonitor will no longer be maintained. TrafficMonitor will no longer provide the standard version but only the Lite version. The temperature monitoring function has been moved to the [Hardware Monitor plugin](https://github.com/zhongyang219/TrafficMonitorPlugins/blob/main/download/plugin_download_en.md#hardware-monitor-plugin). If you need to use the temperature monitoring function, please download the Hardware Monitor plugin.
 
 # Main Features
 
@@ -144,10 +138,6 @@ It should also be noted that the temperature monitoring function is turned off b
 
 **[Click here to view the update log.](./UpdateLog/update_log_en-us.md)**
 
-# Disclaimer
+# Downloads
 
-The domain `www.trafficmonitor.cn` has **no relation** to the author. TrafficMonitor currently does not have an official website. Any so-called "TrafficMonitor official site" is a pirated website. Please do not visit such sites, and do not download TrafficMonitor through them. TrafficMonitor is provided to users exclusively through the following channels:
-
-* [GitHub page (github.com/zhongyang219/TrafficMonitor)](https://github.com/zhongyang219/TrafficMonitor)  
-* [Gitee page (gitee.com/zhongyang219/TrafficMonitor)](https://gitee.com/zhongyang219/TrafficMonitor)  
-* [Author's Baidu Netdisk shared link](https://pan.baidu.com/s/15PMt7s-ASpyDwtS__4cUhg) Extraction code: `ou0m`
+This fork is unaffiliated with `www.trafficmonitor.cn`. Use [this repository’s GitHub Releases](https://github.com/100pangci/TrafficMonitor/releases) for published builds. The upstream wiki, skin library and plugin catalog are shared resources.
