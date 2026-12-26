@@ -46,7 +46,7 @@ static void AppendTrafficRecordToString(string& content, const HistoryTraffic& t
 static bool WriteStringToFileAtomically(const wstring& file_path, const string& content)
 {
     wstring temp_path = file_path + L".tmp";
-    ofstream file{ temp_path, std::ios::binary | std::ios::trunc };
+    ofstream file{ temp_path.c_str(), std::ios::binary | std::ios::trunc };
     if (!file.is_open())
         return false;
     file.write(content.data(), static_cast<std::streamsize>(content.size()));
