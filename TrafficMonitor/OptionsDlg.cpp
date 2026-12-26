@@ -102,6 +102,11 @@ BOOL COptionsDlg::OnInitDialog()
 
 void COptionsDlg::OnOK()
 {
+    if (!m_tab3_dlg.ReadPingSettings())
+    {
+        m_tab.SetCurTab(2);
+        return;
+    }
     // TODO: 在此添加专用代码和/或调用基类
     m_tab1_dlg.OnOK();
     m_tab2_dlg.OnOK();
@@ -129,6 +134,11 @@ void COptionsDlg::OnSize(UINT nType, int cx, int cy)
 
 void COptionsDlg::OnBnClickedApplyButton()
 {
+    if (!m_tab3_dlg.ReadPingSettings())
+    {
+        m_tab.SetCurTab(2);
+        return;
+    }
     m_tab2_dlg.SaveColorSettingToDefaultStyle();
     ::SendMessage(theApp.m_pMainWnd->GetSafeHwnd(), WM_SETTINGS_APPLIED, (WPARAM)this, 0);
     for (size_t i = 0; i < m_tab_vect.size(); i++)

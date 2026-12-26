@@ -716,6 +716,12 @@ CString CTaskBarDlg::GetMouseTipsInfo()
         CCommon::LoadText(IDS_DOWNLOAD), CCommon::KBytesToString(theApp.m_today_down_traffic / 1024u)
     );
     tip_info += temp;
+    if (theApp.m_general_data.ping_enabled)
+    {
+        temp.Format(L"\r\nPing (%s): %s", theApp.m_general_data.PingAddress().c_str(),
+            CCommon::PingToString(theApp.m_ping_delay, theApp.m_taskbar_data).GetString());
+        tip_info += temp;
+    }
     if (!IsItemShow(TDI_UP))
     {
         temp.Format(_T("\r\n%s: %s/s"), CCommon::LoadText(IDS_UPLOAD),

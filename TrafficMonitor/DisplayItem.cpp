@@ -18,6 +18,11 @@ CommonDisplayItem::CommonDisplayItem(IPluginItem* item)
 
 bool CommonDisplayItem::operator<(const CommonDisplayItem& item) const
 {
+    // Existing configurations store colors and item order by position, including plugins.
+    if (!is_plugin && item_type == TDI_PING)
+        return false;
+    if (!item.is_plugin && item.item_type == TDI_PING)
+        return true;
     if (is_plugin && !item.is_plugin)
         return false;
     else if (!is_plugin && item.is_plugin)
@@ -79,6 +84,7 @@ CString CommonDisplayItem::GetItemName() const
         case TDI_HDD_USAGE: return CCommon::LoadText(IDS_HDD_USAGE);
         case TDI_CPU_FREQ: return CCommon::LoadText(IDS_CPU_FREQ);
         case TDI_TODAY_TRAFFIC: return CCommon::LoadText(IDS_TRAFFIC_USED);
+        case TDI_PING: return CCommon::LoadText(L"TXT_NETWORK_DELAY");
         case TDI_UPTIME: return CCommon::LoadText(IDS_SYSTEM_UPTIME);
         default:
             ASSERT(false);
@@ -117,6 +123,9 @@ std::wstring CommonDisplayItem::DefaultString(bool is_main_window) const
             break;
         case TDI_TODAY_TRAFFIC:
             default_text = CCommon::LoadText(IDS_TRAFFIC_USED, _T(": "));
+            break;
+        case TDI_PING:
+            default_text = L"Ping: ";
             break;
         case TDI_UPTIME:
             default_text = CCommon::LoadText(IDS_SYSTEM_UPTIME, _T(": "));
@@ -180,6 +189,7 @@ const wchar_t* CommonDisplayItem::GetItemIniKeyName() const
         case TDI_TOTAL_SPEED: return L"total_speed_string";
         case TDI_CPU_FREQ: return L"cpu_freq_string";
         case TDI_TODAY_TRAFFIC: return L"today_traffic_string";
+        case TDI_PING: return L"ping_string";
         case TDI_UPTIME: return L"uptime_string";
         }
         ASSERT(FALSE);
@@ -208,24 +218,12 @@ CString CommonDisplayItem::GetItemValueText(bool is_main_window) const
         case TDI_DOWN:
         case TDI_TOTAL_SPEED:
         {
-            CString str_in_speed = CCommon::DataSizeToString(theApp.m_in_speed, *cfg_data);
-            CString str_out_speed = CCommon::DataSizeToString(theApp.m_out_speed, *cfg_data);
-            CString str_total_speed = CCommon::DataSizeToString(theApp.m_in_speed + theApp.m_out_speed, *cfg_data);
+            const bool swap = is_main_window && theApp.m_main_wnd_data.swap_up_down;
+            const auto speed = item_type == TDI_TOTAL_SPEED ? theApp.m_in_speed + theApp.m_out_speed :
+                ((item_type == TDI_UP) != swap ? theApp.m_out_speed : theApp.m_in_speed);
+            str_value = CCommon::DataSizeToString(speed, *cfg_data);
             if (!cfg_data->hide_unit || cfg_data->speed_unit == SpeedUnit::AUTO)
-            {
-                str_in_speed += _T("/s");
-                str_out_speed += _T("/s");
-                str_total_speed += _T("/s");
-            }
-            //交换上传和下载位置
-            if (is_main_window && theApp.m_main_wnd_data.swap_up_down)
-                std::swap(str_in_speed, str_out_speed);
-            if (item_type == TDI_UP)
-                str_value = str_out_speed;
-            else if (item_type == TDI_DOWN)
-                str_value = str_in_speed;
-            else
-                str_value = str_total_speed;
+                str_value += L"/s";
         }
             break;
         //CPU利用率
@@ -282,6 +280,9 @@ CString CommonDisplayItem::GetItemValueText(bool is_main_window) const
             str_value = CCommon::KBytesToString((theApp.m_today_up_traffic + theApp.m_today_down_traffic) / 1024u);
             break;
         //开机时长
+        case TDI_PING:
+            str_value = CCommon::PingToString(theApp.m_ping_delay, *cfg_data);
+            break;
         case TDI_UPTIME:
             str_value = CCommon::GetSystemUpTimeString();
             break;
@@ -315,6 +316,9 @@ CString CommonDisplayItem::GetItemValueSampleText(bool is_main_window) const
             break;
         case TDI_TODAY_TRAFFIC:
             sample_str = _T("100 MB");
+            break;
+        case TDI_PING:
+            sample_str = L"42 ms";
             break;
         case TDI_UPTIME:
             sample_str.Format(CCommon::LoadText(IDS_HOUR_MINUTE_SECOND), 999, 59, 59);
@@ -351,6 +355,24 @@ CString CommonDisplayItem::GetItemValueSampleText(bool is_main_window) const
         case TDI_DOWN:
         case TDI_TOTAL_SPEED:
         {
+            const auto& cfg = theApp.m_taskbar_data;
+            if (cfg.speed_decimal_places >= 0)
+            {
+                const int count = cfg.digits_number < 4 ? 4 : cfg.digits_number;
+                sample_str = wstring(count, L'8').c_str();
+                if (cfg.speed_decimal_places > 0)
+                {
+                    sample_str += L'.';
+                    sample_str += wstring(cfg.speed_decimal_places, L'8').c_str();
+                }
+                if (!cfg.hide_unit || cfg.speed_unit == SpeedUnit::AUTO)
+                {
+                    if (cfg.separate_value_unit_with_space)
+                        sample_str += L' ';
+                    sample_str += cfg.unit_byte ? (cfg.speed_short_mode ? L"M/s" : L"MB/s") : L"Mb/s";
+                }
+                break;
+            }
             wstring digits(theApp.m_taskbar_data.digits_number, L'8');      //根据数据位数生成指定个数的“8”
             bool hide_unit{ theApp.m_taskbar_data.hide_unit && theApp.m_taskbar_data.speed_unit != SpeedUnit::AUTO };
             if (theApp.m_taskbar_data.speed_short_mode)
@@ -442,6 +464,9 @@ CString CommonDisplayItem::GetItemValueSampleText(bool is_main_window) const
         }
             break;
         //开机时长
+        case TDI_PING:
+            sample_str = CCommon::PingToString(888, theApp.m_taskbar_data);
+            break;
         case TDI_UPTIME:
         {
             sample_str.Format(CCommon::LoadText(IDS_HOUR_MINUTE_SECOND), 999, 59, 59);

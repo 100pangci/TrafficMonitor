@@ -1,6 +1,7 @@
 ﻿//此文件包含全局结构体、枚举类型的定义
 #pragma once
 #include "stdafx.h"
+#include "SpeedFormat.h"
 #include "TaskbarItemOrderHelper.h"
 
 struct Date
@@ -37,15 +38,6 @@ struct HistoryTraffic : public Date
 #define TRAFFIC_COLOR_YELLOE RGB(255, 216, 58)
 #define TRAFFIC_COLOR_RED RGB(255, 95, 74)
 #define TRAFFIC_COLOR_DARK_RED RGB(166, 19, 0)
-
-//网速单位
-enum class SpeedUnit
-{
-    AUTO,       //自动
-    KBPS,       //KB/s
-    MBPS        //MB/s
-};
-
 
 //硬件监控的项目
 enum HardwareItem
@@ -244,6 +236,7 @@ struct PublicSettingData
     bool specify_each_item_color{ false };      //是否指定每个项目的颜色
     FontInfo font;          //字体
     DispStrings disp_str;   //显示的文本
+    int speed_decimal_places{ -1 };    // -1 自动，0 到 8 固定精度
     bool speed_short_mode{ false };     //网速显示简洁模式（减少小数点的位数，单位不显示“B”）
     bool separate_value_unit_with_space{ true };    //网速数值和单位用空格分隔
     bool show_tool_tip{ true };         //显示鼠标提示
@@ -262,6 +255,7 @@ struct PublicSettingData
 struct MainWndSettingData : public PublicSettingData
 {
     std::map<CommonDisplayItem, COLORREF> text_colors{};    //文字的颜色
+    bool ping_in_memory_slot{ false };
     bool swap_up_down{ false };     //交换上传和下载显示的位置
     bool hide_main_wnd_when_fullscreen;     //有程序全屏运行时隐藏悬浮窗
     bool m_always_on_top{ false };      //窗口置顶
@@ -347,6 +341,10 @@ struct TaskBarSettingData : public PublicSettingData
     bool is_windows_web_experience_detected{ false }; //是否检测到Windows Web Experience小组件安装信息
 };
 
+//网络延迟的预设监控目标
+#define PING_TARGET_ALIDNS L"223.5.5.5"
+#define PING_TARGET_GOOGLEDNS L"8.8.8.8"
+
 //选项设置中“常规设置”的数据
 struct GeneralSettingData
 {
@@ -405,11 +403,34 @@ struct GeneralSettingData
     }
 
     StringSet connections_hide;     //用于保存哪些网络要从“选择网络连接”子菜单项中隐藏
+
+    std::wstring PingAddress() const
+    {
+        if (!ping_enabled)
+            return {};
+        switch (ping_target)
+        {
+        case 0: return PING_TARGET_ALIDNS;
+        case 1: return PING_TARGET_GOOGLEDNS;
+        case 2: return ping_custom_ip;
+        default: return {};
+        }
+    }
+
+    //网络延迟（ping）设置
+    bool ping_enabled{ false };
+    int ping_target{ 0 };                       //监控目标。0:阿里DNS(223.5.5.5); 1:谷歌DNS(8.8.8.8); 2:自定义
+    std::wstring ping_custom_ip{ PING_TARGET_ALIDNS }; //自定义的IP地址
+    int ping_interval{ 15 };                    //ping的间隔（秒），默认15秒
 };
 
 //定义监控时间间隔有效的最大值和最小值
 #define MONITOR_TIME_SPAN_MIN 200
 #define MONITOR_TIME_SPAN_MAX 30000
+
+//定义网络延迟检测间隔有效的最大值和最小值（单位：秒）
+#define PING_INTERVAL_MIN 1
+#define PING_INTERVAL_MAX 3600
 
 //通过构造函数传递一个bool变量的引用，在构造时将其置为true，析构时置为false
 class CFlagLocker

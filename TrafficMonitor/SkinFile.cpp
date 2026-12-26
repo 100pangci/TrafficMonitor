@@ -650,6 +650,9 @@ void CSkinFile::DrawItemsInfo(IDrawCommon& drawer, Layout& layout, CFont& font) 
 
         map_str[display_item].value = CommonDisplayItem(display_item).GetItemValueText(true);
     }
+    if (theApp.m_general_data.ping_enabled && theApp.m_main_wnd_data.ping_in_memory_slot &&
+        !layout.GetItem(TDI_PING).show)
+        map_str[TDI_MEMORY] = map_str[TDI_PING];
 
     //获取文本颜色
     std::map<CommonDisplayItem, COLORREF> text_colors{};
@@ -779,6 +782,8 @@ string CSkinFile::GetDisplayItemXmlNodeName(DisplayItem display_item)
     case TDI_CPU_FREQ:
         return "cpu_freq";
         break;
+    case TDI_PING:
+        return "ping";
     case TDI_UPTIME:
         return "uptime";
         break;

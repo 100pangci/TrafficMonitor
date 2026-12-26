@@ -39,6 +39,7 @@ protected:
     CColorStatic m_status_bar_color_static;
     CToolTipCtrl m_toolTip;
     CComboBox2 m_unit_combo;
+    CComboBox2 m_precision_combo;
     CButton m_hide_unit_chk;
     CSpinEdit m_font_size_edit;
     CComboBox2 m_double_click_combo;
@@ -82,6 +83,7 @@ public:
     afx_msg void OnBnClickedSpeedShortModeCheck();
     virtual BOOL PreTranslateMessage(MSG* pMsg);
     afx_msg void OnCbnSelchangeUnitCombo();
+    afx_msg void OnPrecisionChanged();
     afx_msg void OnBnClickedHideUnitCheck();
     virtual void OnOK();
     afx_msg void OnBnClickedValueRightAlignCheck();

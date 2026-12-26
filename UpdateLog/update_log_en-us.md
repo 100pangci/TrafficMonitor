@@ -1,6 +1,12 @@
 **[简体中文](./update_log.md) | [繁體中文](./update_log_zh-tw.md) | English**
 
 # TrafficMonitor Update log
+## V1.88 (2026/12/26)
+
+- Set speed precision separately for the floating window and taskbar. Keep automatic formatting or select 0 to 8 decimal places in compact and regular modes, with byte or bit units. Taskbar sizing accounts for fixed precision.
+- Enable optional background Ping in General Settings. Choose Alibaba DNS, Google DNS or a custom IPv4 address. The interval ranges from 1 to 3600 seconds and defaults to 15 seconds. Timeouts display NA.
+- See the target and latency in tooltips or select Ping in the taskbar display items. XML skins can use a ping field. Other layouts can optionally show Ping in the memory slot.
+
 ## V1.87.1 (2026/12/26)
 
 - Point updates, downloads, the FAQ and release notes to this GitHub fork. Remove the Gitee selector and prefer the ARM64EC package on ARM64EC.

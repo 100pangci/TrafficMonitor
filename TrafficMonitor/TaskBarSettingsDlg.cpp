@@ -120,6 +120,7 @@ void CTaskBarSettingsDlg::EnableControl()
 void CTaskBarSettingsDlg::SetControlMouseWheelEnable(bool enable)
 {
     m_unit_combo.SetMouseWheelEnable(enable);
+    m_precision_combo.SetMouseWheelEnable(enable);
     m_double_click_combo.SetMouseWheelEnable(enable);
     m_digit_number_combo.SetMouseWheelEnable(enable);
     m_font_size_edit.SetMouseWheelEnable(enable);
@@ -210,6 +211,7 @@ void CTaskBarSettingsDlg::DoDataExchange(CDataExchange* pDX)
     DDX_Control(pDX, IDC_TEXT_COLOR_STATIC3, m_status_bar_color_static);
     CTabDlg::DoDataExchange(pDX);
     DDX_Control(pDX, IDC_UNIT_COMBO, m_unit_combo);
+    DDX_Control(pDX, IDC_PRECISION_COMBO, m_precision_combo);
     DDX_Control(pDX, IDC_HIDE_UNIT_CHECK, m_hide_unit_chk);
     DDX_Control(pDX, IDC_FONT_SIZE_EDIT1, m_font_size_edit);
     DDX_Control(pDX, IDC_DOUBLE_CLICK_COMBO, m_double_click_combo);
@@ -231,6 +233,7 @@ BEGIN_MESSAGE_MAP(CTaskBarSettingsDlg, CTabDlg)
     ON_BN_CLICKED(IDC_SET_FONT_BUTTON1, &CTaskBarSettingsDlg::OnBnClickedSetFontButton1)
     ON_BN_CLICKED(IDC_TASKBAR_WND_ON_LEFT_CHECK, &CTaskBarSettingsDlg::OnBnClickedTaskbarWndOnLeftCheck)
     ON_BN_CLICKED(IDC_SPEED_SHORT_MODE_CHECK, &CTaskBarSettingsDlg::OnBnClickedSpeedShortModeCheck)
+    ON_CBN_SELCHANGE(IDC_PRECISION_COMBO, &CTaskBarSettingsDlg::OnPrecisionChanged)
     ON_CBN_SELCHANGE(IDC_UNIT_COMBO, &CTaskBarSettingsDlg::OnCbnSelchangeUnitCombo)
     ON_BN_CLICKED(IDC_HIDE_UNIT_CHECK, &CTaskBarSettingsDlg::OnBnClickedHideUnitCheck)
     ON_BN_CLICKED(IDC_VALUE_RIGHT_ALIGN_CHECK, &CTaskBarSettingsDlg::OnBnClickedValueRightAlignCheck)
@@ -333,6 +336,10 @@ BOOL CTaskBarSettingsDlg::OnInitDialog()
         ((CButton*)GetDlgItem(IDC_UNIT_BIT_RADIO))->SetCheck(TRUE);
 
     IniUnitCombo();
+    m_precision_combo.AddString(CCommon::LoadText(IDS_AUTO));
+    for (int i = 0; i <= 8; ++i)
+        m_precision_combo.AddString(std::to_wstring(i).c_str());
+    m_precision_combo.SetCurSel(m_data.speed_decimal_places + 1);
 
     m_hide_unit_chk.SetCheck(m_data.hide_unit);
     if (m_data.speed_unit == SpeedUnit::AUTO)
@@ -520,6 +527,11 @@ BOOL CTaskBarSettingsDlg::PreTranslateMessage(MSG* pMsg)
     return CTabDlg::PreTranslateMessage(pMsg);
 }
 
+
+void CTaskBarSettingsDlg::OnPrecisionChanged()
+{
+    m_data.speed_decimal_places = m_precision_combo.GetCurSel() - 1;
+}
 
 void CTaskBarSettingsDlg::OnCbnSelchangeUnitCombo()
 {
