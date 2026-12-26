@@ -11,6 +11,12 @@ This fork of [TrafficMonitor](https://github.com/zhongyang219/TrafficMonitor) is
 
 TrafficMonitor is a network monitoring software with floating window feature for Windows. It displays the current internet speed and CPU and RAM usage. There are also other capabilities like an embedded display in the taksbar, changeable display skins, and historical traffic statistics. 
 
+## V1.89.1
+
+GPU utilization and dedicated memory readings may disappear briefly during a driver update. Standard and Lite automatically rediscover the adapter. Even without a Windows device notification, three missed samples trigger a retry. Counter rebuilds back off to a maximum delay of 30 seconds. A manually selected GPU stays selected while offline.
+
+Utilization uses Windows performance counters for the selected adapter first. In Auto mode, Standard can also use hardware sensors as a fallback.
+
 ## V1.89
 
 - Standard and Lite now display used and total dedicated GPU memory and percentage. Choose an adapter automatically or manually in General Settings. Usage and capacity refer to the same GPU. A disconnected selection is retained. Manual selection also controls GPU utilization. Temperature still uses the existing sensor source.

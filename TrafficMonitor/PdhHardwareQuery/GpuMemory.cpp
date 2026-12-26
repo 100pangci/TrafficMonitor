@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "GpuMemory.h"
+#include "GpuRecovery.h"
 
 using Microsoft::WRL::ComPtr;
 
@@ -42,26 +43,39 @@ std::vector<GpuSelection::Adapter> CGpuMemory::Enumerate(ComPtr<IDXGIFactory1>& 
     return adapters;
 }
 
+bool CGpuMemory::Refresh(bool reopen)
+{
+    m_selected = nullptr;
+    auto adapters = Enumerate(m_factory);
+    const bool changed = m_enumerated && !GpuRecovery::SameAdapters(m_adapters, adapters);
+    m_adapters = std::move(adapters);
+    m_enumerated = true;
+    if (reopen || changed)
+    {
+        m_usage.Reopen();
+        m_limit.Reopen();
+    }
+    // On 32-bit builds DXGI may truncate memory sizes. Prefer the matching PDH limit.
+    for (auto& adapter : m_adapters)
+    {
+        std::uint64_t limit{};
+        if (m_limit.Read(adapter.luid, limit) && limit)
+            adapter.dedicated = limit;
+#ifndef _WIN64
+        else if (adapter.dedicated >= 0xff000000ULL)
+            adapter.dedicated = 0;
+#endif
+    }
+    return changed;
+}
+
 GpuSelection::Reading CGpuMemory::Sample(const std::wstring& preference)
 {
+    if (!m_enumerated)
+        Refresh(false);
+    m_selected = GpuSelection::Choose(m_adapters, preference);
     GpuSelection::Reading result;
     result.preference = preference;
-    if (!m_factory || !m_factory->IsCurrent())
-    {
-        m_adapters = Enumerate(m_factory);
-        // On 32-bit builds DXGI may truncate memory sizes. Prefer the matching PDH limit.
-        for (auto& adapter : m_adapters)
-        {
-            std::uint64_t limit{};
-            if (m_limit.Read(adapter.luid, limit) && limit)
-                adapter.dedicated = limit;
-#ifndef _WIN64
-            else if (adapter.dedicated >= 0xff000000ULL)
-                adapter.dedicated = 0;
-#endif
-        }
-    }
-    m_selected = GpuSelection::Choose(m_adapters, preference);
     if (m_selected)
     {
         result.name = m_selected->name;

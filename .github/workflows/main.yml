@@ -24,6 +24,7 @@ jobs:
 
       - run: g++ -std=c++17 -pthread -Wall -Wextra -Werror tests/MonitorTest.cpp -o /tmp/monitor-test && /tmp/monitor-test
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/TelemetryTest.cpp -o /tmp/telemetry-test && /tmp/telemetry-test
+      - run: g++ -std=c++17 -Wall -Wextra -Werror tests/GpuRecoveryTest.cpp -o /tmp/gpu-test && /tmp/gpu-test
 
   build:
     name: Build ${{ matrix.edition }} ${{ matrix.arch }}
@@ -107,6 +108,14 @@ jobs:
           call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\Common7\Tools\VsDevCmd.bat" -arch=x64
           cl /nologo /std:c++17 /utf-8 /EHsc tests\PingWindowsTest.cpp TrafficMonitor\PingHelper.cpp /Fe:PingTest.exe || exit /b 1
           PingTest.exe
+
+      - name: Test PDH recovery and DXGI re-enumeration
+        if: matrix.artifact_name == 'package_standard_x64'
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\Common7\Tools\VsDevCmd.bat" -arch=x64
+          cl /nologo /std:c++20 /EHsc /MT /DUNICODE /D_UNICODE /ITrafficMonitor tests\GpuWindowsTest.cpp TrafficMonitor\PdhHardwareQuery\PdhQuery.cpp TrafficMonitor\PdhHardwareQuery\GpuMemory.cpp TrafficMonitor\PdhHardwareQuery\GpuUsage.cpp pdh.lib dxgi.lib /Fe:GpuTest.exe || exit /b 1
+          GpuTest.exe
 
       - name: Build
         shell: pwsh

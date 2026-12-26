@@ -571,6 +571,9 @@
     <ClInclude Include="PdhHardwareQuery\GpuUsage.h">
       <Filter>源文件和头文件\公共的类\PdhHardwareQuery</Filter>
     </ClInclude>
+    <ClInclude Include="PdhHardwareQuery\GpuRecovery.h">
+      <Filter>源文件和头文件\公共的类\PdhHardwareQuery</Filter>
+    </ClInclude>
     <ClInclude Include="PdhHardwareQuery\GpuSelection.h">
       <Filter>源文件和头文件\公共的类\PdhHardwareQuery</Filter>
     </ClInclude>

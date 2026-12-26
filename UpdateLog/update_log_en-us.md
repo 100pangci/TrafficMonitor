@@ -1,6 +1,11 @@
 **[简体中文](./update_log.md) | [繁體中文](./update_log_zh-tw.md) | English**
 
 # TrafficMonitor Update log
+## V1.89.1 (2026/12/26)
+
+- Standard and Lite now rediscover GPUs and retry utilization and dedicated memory monitoring after a display driver update or reset. Monitoring resumes when a manually selected adapter returns, without restarting TrafficMonitor.
+- GPU utilization now prefers Windows performance counters for the selected adapter. In Auto mode, Standard can fall back to hardware sensors. Missing sensor readings no longer appear as 0%.
+
 ## V1.89 (2026/12/26)
 
 - Standard and Lite now display used and total dedicated GPU memory and percentage. Choose an adapter automatically or manually in General Settings. Usage and capacity refer to the same GPU. A disconnected selection is retained. Manual selection also controls GPU utilization. Temperature still uses the existing sensor source.

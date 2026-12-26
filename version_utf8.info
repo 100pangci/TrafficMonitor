@@ -1,25 +1,25 @@
 ﻿<root>
-	<version>1.89</version>
+	<version>1.89.1</version>
 	<GitHub>
-		<link>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89/TrafficMonitor_V1.89_x86.zip</link>
-		<link_x64>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89/TrafficMonitor_V1.89_x64.zip</link_x64>
-		<link_arm64ec>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89/TrafficMonitor_V1.89_arm64ec.zip</link_arm64ec>
-		<link_without_temperature>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89/TrafficMonitor_V1.89_x86_Lite.zip</link_without_temperature>
-		<link_without_temperature_x64>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89/TrafficMonitor_V1.89_x64_Lite.zip</link_without_temperature_x64>
-		<link_without_temperature_arm64ec>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89/TrafficMonitor_V1.89_arm64ec_Lite.zip</link_without_temperature_arm64ec>
+		<link>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89.1/TrafficMonitor_V1.89.1_x86.zip</link>
+		<link_x64>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89.1/TrafficMonitor_V1.89.1_x64.zip</link_x64>
+		<link_arm64ec>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89.1/TrafficMonitor_V1.89.1_arm64ec.zip</link_arm64ec>
+		<link_without_temperature>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89.1/TrafficMonitor_V1.89.1_x86_Lite.zip</link_without_temperature>
+		<link_without_temperature_x64>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89.1/TrafficMonitor_V1.89.1_x64_Lite.zip</link_without_temperature_x64>
+		<link_without_temperature_arm64ec>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89.1/TrafficMonitor_V1.89.1_arm64ec_Lite.zip</link_without_temperature_arm64ec>
 	</GitHub>
 	<!-- V1.87 clients read this legacy key by default in Simplified Chinese. Keep the GitHub links identical. -->
 	<Gitee>
-		<link>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89/TrafficMonitor_V1.89_x86.zip</link>
-		<link_x64>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89/TrafficMonitor_V1.89_x64.zip</link_x64>
-		<link_arm64ec>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89/TrafficMonitor_V1.89_arm64ec.zip</link_arm64ec>
-		<link_without_temperature>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89/TrafficMonitor_V1.89_x86_Lite.zip</link_without_temperature>
-		<link_without_temperature_x64>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89/TrafficMonitor_V1.89_x64_Lite.zip</link_without_temperature_x64>
-		<link_without_temperature_arm64ec>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89/TrafficMonitor_V1.89_arm64ec_Lite.zip</link_without_temperature_arm64ec>
+		<link>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89.1/TrafficMonitor_V1.89.1_x86.zip</link>
+		<link_x64>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89.1/TrafficMonitor_V1.89.1_x64.zip</link_x64>
+		<link_arm64ec>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89.1/TrafficMonitor_V1.89.1_arm64ec.zip</link_arm64ec>
+		<link_without_temperature>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89.1/TrafficMonitor_V1.89.1_x86_Lite.zip</link_without_temperature>
+		<link_without_temperature_x64>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89.1/TrafficMonitor_V1.89.1_x64_Lite.zip</link_without_temperature_x64>
+		<link_without_temperature_arm64ec>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89.1/TrafficMonitor_V1.89.1_arm64ec_Lite.zip</link_without_temperature_arm64ec>
 	</Gitee>
 	<update_contents>
-		<contents_zh_cn>- 标准版和 Lite 版新增显存用量、总量和占用率。在常规设置中自动或手动选择显卡。用量和容量按同一适配器匹配，手选显卡离线时保留选择。手动选择也用于 GPU 利用率，温度沿用原硬件监控来源。\n- 任务栏支持为每个项目单独设置图表颜色，深浅色预设分别保存。开启 Ping 后可在任务栏查看最近 60 次探测的延迟曲线和丢包率。\n- 修复 PNG 皮肤重绘的位图释放顺序、插件初始化时获取任务栏句柄的空指针问题、D3D10 绘制等待条件和设置子页面 DPI 不一致。\n- 历史流量改用完整快照原子保存。读取失败或记录不完整时保留原文件和备份，本次运行只读并尝试从备份恢复显示。</contents_zh_cn>
-		<contents_en>- Standard and Lite now display used and total dedicated GPU memory and percentage. Choose an adapter automatically or manually in General Settings. Usage and capacity refer to the same GPU. A disconnected selection is retained. Manual selection also controls GPU utilization. Temperature still uses the existing sensor source.\n- Customize taskbar graph colors by item and save them in separate light and dark presets. Enable Ping to plot latency and display loss over the last 60 probes.\n- Fix PNG bitmap cleanup, taskbar handle access during plugin initialization, D3D10 query polling and mixed-DPI settings pages.\n- Save complete traffic snapshots atomically. If history is unreadable or incomplete, keep both files intact, run in read-only mode and try to display the backup.</contents_en>
-		<contents_zh_tw>- 標準版和 Lite 版新增顯示記憶體用量、總量和使用率。在一般設定中自動或手動選擇顯示卡。用量和容量使用同一張顯示卡，離線時保留手動選擇。手動選擇也會套用至 GPU 使用率，溫度沿用原硬體監控來源。\n- 工作列支援為各項目獨立設定圖表色彩，深淺色預設分別儲存。啟用 Ping 後可在工作列查看最近 60 次偵測的延遲曲線和封包遺失率。\n- 修正 PNG 面板重繪時的點陣圖釋放順序、外掛初始化時取得工作列控制代碼的空指標、D3D10 繪圖等待條件及設定頁 DPI 不一致。\n- 歷史流量改為以原子方式儲存完整快照。讀取失敗或資料不完整時保留原始檔與備份，本次執行唯讀並嘗試從備份還原顯示。</contents_zh_tw>
+		<contents_zh_cn>- 修复更新或重载显卡驱动后 GPU 利用率和显存监控可能中断的问题。标准版和 Lite 版都会重新识别显卡并自动重试，手动选择的显卡重新上线后会恢复监控，无需重启 TrafficMonitor。\n- GPU 利用率优先使用所选显卡的 Windows 性能计数器。标准版在自动选择模式下可回退到硬件传感器，传感器读数缺失时不再误报为 0%。</contents_zh_cn>
+		<contents_en>- Standard and Lite now rediscover GPUs and retry utilization and dedicated memory monitoring after a display driver update or reset. Monitoring resumes when a manually selected adapter returns, without restarting TrafficMonitor.\n- GPU utilization now prefers Windows performance counters for the selected adapter. In Auto mode, Standard can fall back to hardware sensors. Missing sensor readings no longer appear as 0%.</contents_en>
+		<contents_zh_tw>- 修正更新或重新載入顯示卡驅動程式後，GPU 使用率和顯示記憶體監控可能中斷的問題。標準版和 Lite 版都會重新辨識顯示卡並自動重試，手動選取的顯示卡重新上線後即恢復監控，無需重新啟動 TrafficMonitor。\n- GPU 使用率優先採用所選顯示卡的 Windows 效能計數器。標準版在自動選取模式下可改用硬體感測器，感測器讀數遺失時不再誤報為 0%。</contents_zh_tw>
 	</update_contents>
 </root>

@@ -26,7 +26,8 @@ bool CPdhGPUUsage::GetGpuUsage(int& usage, const std::uint64_t* luid)
                 std::map<std::wstring, double> gpu_usage_map;
                 for (const auto& item : valueItems)
                 {
-                    if (luid && !GpuSelection::Matches(item.name, *luid))
+                    if (!(item.value >= 0 && item.value <= 100) ||
+                        (luid && !GpuSelection::Matches(item.name, *luid)))
                         continue;
                     std::wstring item_name = item.name;
                     size_t index = item.name.rfind(L'_');

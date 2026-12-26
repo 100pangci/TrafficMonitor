@@ -183,7 +183,10 @@ namespace OpenHardwareMonitorApi
             //找到温度传感器
             if (hardware->Sensors[i]->SensorType == SensorType::Temperature)
             {
-                float cur_temperture = Convert::ToDouble(hardware->Sensors[i]->Value);
+                auto value = hardware->Sensors[i]->Value;
+                if (!value.HasValue || Single::IsNaN(value.Value) || Single::IsInfinity(value.Value))
+                    continue;
+                float cur_temperture = value.Value;
                 all_temperature.push_back(cur_temperture);
                 if (hardware->Sensors[i]->Name == temperature_name) //如果找到了名称为temperature_name的温度传感器，则将温度保存到core_temperature里
                     core_temperature = cur_temperture;
@@ -239,13 +242,16 @@ namespace OpenHardwareMonitorApi
 
     bool COpenHardwareMonitor::GetGpuUsage(IHardware^ hardware, float& gpu_usage)
     {
-        float usage_max = 0;
+        float usage_max = -1;
         for (int i = 0; i < hardware->Sensors->Length; i++)
         {
             //找到负载
             if (hardware->Sensors[i]->SensorType == SensorType::Load)
             {
-                float cur_gpu_usage = Convert::ToDouble(hardware->Sensors[i]->Value);
+                auto value = hardware->Sensors[i]->Value;
+                if (!value.HasValue || !(value.Value >= 0 && value.Value <= 100))
+                    continue;
+                float cur_gpu_usage = value.Value;
                 if (hardware->Sensors[i]->Name == L"GPU Core")
                 {
                     gpu_usage = cur_gpu_usage;
@@ -258,7 +264,7 @@ namespace OpenHardwareMonitorApi
             }
         }
         gpu_usage = usage_max;
-        return true;
+        return usage_max >= 0;
     }
 
     bool COpenHardwareMonitor::GetHddUsage(IHardware^ hardware, float& hdd_usage)
