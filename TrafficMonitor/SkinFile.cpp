@@ -650,6 +650,9 @@ void CSkinFile::DrawItemsInfo(IDrawCommon& drawer, Layout& layout, CFont& font) 
 
         map_str[display_item].value = CommonDisplayItem(display_item).GetItemValueText(true);
     }
+    if (theApp.m_general_data.ping_enabled && theApp.m_main_wnd_data.ping_in_memory_slot &&
+        !layout.GetItem(TDI_PING).show)
+        map_str[TDI_MEMORY] = map_str[TDI_PING];
 
     //获取文本颜色
     std::map<CommonDisplayItem, COLORREF> text_colors{};
@@ -681,8 +684,26 @@ void CSkinFile::DrawItemsInfo(IDrawCommon& drawer, Layout& layout, CFont& font) 
             //文本颜色
             COLORREF text_color = text_colors[iter->first];
 
-            //绘制文本
-            DrawSkinText(drawer, map_str[iter->first], rect, text_color, layout_item.align);
+            // Fixed-width skins cannot grow with the selected precision. Fit just the
+            // speed field, leaving the skin geometry and other fonts untouched.
+            const auto& text = iter->second;
+            const bool speed = iter->first == TDI_UP || iter->first == TDI_DOWN || iter->first == TDI_TOTAL_SPEED;
+            CFont fitted;
+            if (speed && theApp.m_main_wnd_data.speed_decimal_places >= 0 && rect.Width() > 0)
+            {
+                const int width = drawer.GetTextWidth(text.GetStr());
+                LOGFONT lf{};
+                if (width > rect.Width() && font.GetLogFont(&lf) && lf.lfHeight != 0)
+                {
+                    const int height = static_cast<int>(std::abs(lf.lfHeight)) * rect.Width() / width;
+                    lf.lfHeight = (lf.lfHeight < 0 ? -1 : 1) * max(1, height);
+                    if (fitted.CreateFontIndirect(&lf))
+                        drawer.SetFont(&fitted);
+                }
+            }
+            DrawSkinText(drawer, text, rect, text_color, layout_item.align);
+            if (fitted.GetSafeHandle())
+                drawer.SetFont(&font);
         }
         index++;
     }
@@ -779,6 +800,8 @@ string CSkinFile::GetDisplayItemXmlNodeName(DisplayItem display_item)
     case TDI_CPU_FREQ:
         return "cpu_freq";
         break;
+    case TDI_PING:
+        return "ping";
     case TDI_UPTIME:
         return "uptime";
         break;

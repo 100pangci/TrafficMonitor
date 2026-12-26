@@ -222,108 +222,17 @@ const char* CCommon::GetFileContent(const wchar_t* file_path, size_t& length, bo
 
 CString CCommon::DataSizeToString(unsigned long long size, const PublicSettingData& cfg)
 {
-    //CString str;
-    CString value_str, unit_str;
-    if (!cfg.unit_byte)     //如果使用比特(bit)为单位，则数值乘以8
-    {
-        size *= 8;
-    }
-    switch (cfg.speed_unit)
-    {
-    case SpeedUnit::AUTO:
-        if (cfg.speed_short_mode)
-        {
-            if (size < 1024 * 10)                   //10KB以下以KB为单位，保留1位小数
-            {
-                value_str.Format(_T("%.1f"), size / 1024.0f);
-                unit_str = _T("K");
-            }
-            else if (size < 1024 * 1000)            //1000KB以下以KB为单位，保留整数
-            {
-                value_str.Format(_T("%.0f"), size / 1024.0f);
-                unit_str = _T("K");
-            }
-            else if (size < 1024 * 1024 * 1000)     //1000MB以下以MB为单位，保留1位小数
-            {
-                value_str.Format(_T("%.1f"), size / 1024.0f / 1024.0f);
-                unit_str = _T("M");
-            }
-            else
-            {
-                value_str.Format(_T("%.2f"), size / 1024.0f / 1024.0f / 1024.0f);
-                unit_str = _T("G");
-            }
-        }
-        else
-        {
-            if (size < 1024 * 10)                   //10KB以下以KB为单位，保留2位小数
-            {
-                value_str.Format(_T("%.2f"), size / 1024.0f);
-                unit_str = _T("KB");
-            }
-            else if (size < 1024 * 1000)            //1000KB以下以KB为单位，保留1位小数
-            {
-                value_str.Format(_T("%.1f"), size / 1024.0f);
-                unit_str = _T("KB");
-            }
-            else if (size < 1024 * 1024 * 1000)     //1000MB以下以MB为单位，保留2位小数
-            {
-                value_str.Format(_T("%.2f"), size / 1024.0f / 1024.0f);
-                unit_str = _T("MB");
-            }
-            else
-            {
-                value_str.Format(_T("%.2f"), size / 1024.0f / 1024.0f / 1024.0f);
-                unit_str = _T("GB");
-            }
-        }
-        break;
-    case SpeedUnit::KBPS:
-        if (cfg.speed_short_mode)
-        {
-            if (size < 1024 * 10)                   //10KB以下保留1位小数
-                value_str.Format(_T("%.1f"), size / 1024.0f);
-            else                    //10KB以上保留整数
-                value_str.Format(_T("%.0f"), size / 1024.0f);
-            if (!cfg.hide_unit)
-                unit_str = _T("K");
-        }
-        else
-        {
-            if (size < 1024 * 10)                   //10KB以下保留2位小数
-                value_str.Format(_T("%.2f"), size / 1024.0f);
-            else            //10KB以上保留1位小数
-                value_str.Format(_T("%.1f"), size / 1024.0f);
-            if (!cfg.hide_unit)
-                unit_str = _T("KB");
-        }
-        break;
-    case SpeedUnit::MBPS:
-        if (cfg.speed_short_mode)
-        {
-            value_str.Format(_T("%.1f"), size / 1024.0f / 1024.0f);
-            if (!cfg.hide_unit)
-                unit_str = _T("M");
-        }
-        else
-        {
-            value_str.Format(_T("%.2f"), size / 1024.0f / 1024.0f);
-            if (!cfg.hide_unit)
-                unit_str = _T("MB");
-        }
-        break;
-    }
+    const auto speed = SpeedFormat::Select(size, cfg.speed_unit, cfg.unit_byte,
+        cfg.speed_short_mode, cfg.speed_decimal_places);
     CString str;
-    if (cfg.separate_value_unit_with_space && !cfg.hide_unit)
-        str = value_str + _T(' ') + unit_str;
-    else
-        str = value_str + unit_str;
-    if (!cfg.unit_byte)
+    str.Format(L"%.*f", speed.places, speed.value);
+    if (!cfg.hide_unit || cfg.speed_unit == SpeedUnit::AUTO)
     {
-        if (cfg.speed_short_mode && !cfg.hide_unit)
-            str += _T('b');     //如果使用比特(bit)为单位，即使设置了网速简洁模式，也将“b”显示出来
-        else
-            str.Replace(_T('B'), _T('b'));  //如果使用比特(bit)为单位，将B替换成b
+        if (cfg.separate_value_unit_with_space)
+            str += L' ';
+        str += speed.unit;
+        if (!cfg.speed_short_mode || !cfg.unit_byte)
+            str += cfg.unit_byte ? L'B' : L'b';
     }
     return str;
 }
@@ -372,6 +281,19 @@ CString CCommon::UsageToString(int usage, const PublicSettingData& cfg)
             str_val += _T(' ');
         str_val += _T('%');
     }
+    return str_val;
+}
+
+CString CCommon::PingToString(int delay, const PublicSettingData& cfg)
+{
+    CString str_val;
+    if (delay < 0)
+        str_val = _T("NA");      //超时或未测出
+    else
+        str_val.Format(_T("%d"), delay);
+    if (cfg.separate_value_unit_with_space)
+        str_val += _T(' ');
+    str_val += _T("ms");
     return str_val;
 }
 

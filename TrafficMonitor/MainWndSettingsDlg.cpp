@@ -28,6 +28,7 @@ CMainWndSettingsDlg::~CMainWndSettingsDlg()
 void CMainWndSettingsDlg::SetControlMouseWheelEnable(bool enable)
 {
     m_unit_combo.SetMouseWheelEnable(enable);
+    m_precision_combo.SetMouseWheelEnable(enable);
     m_double_click_combo.SetMouseWheelEnable(enable);
     m_font_size_edit.SetMouseWheelEnable(enable);
     m_memory_display_combo.SetMouseWheelEnable(enable);
@@ -132,6 +133,7 @@ void CMainWndSettingsDlg::DoDataExchange(CDataExchange* pDX)
     CTabDlg::DoDataExchange(pDX);
     DDX_Control(pDX, IDC_HIDE_UNIT_CHECK, m_hide_unit_chk);
     DDX_Control(pDX, IDC_UNIT_COMBO, m_unit_combo);
+    DDX_Control(pDX, IDC_PRECISION_COMBO, m_precision_combo);
     DDX_Control(pDX, IDC_FONT_SIZE_EDIT, m_font_size_edit);
     DDX_Control(pDX, IDC_DOUBLE_CLICK_COMBO, m_double_click_combo);
     DDX_Control(pDX, IDC_MEMORY_DISPLAY_COMBO, m_memory_display_combo);
@@ -149,6 +151,8 @@ BEGIN_MESSAGE_MAP(CMainWndSettingsDlg, CTabDlg)
     ON_BN_CLICKED(IDC_SWITCH_UP_DOWN_CHECK, &CMainWndSettingsDlg::OnBnClickedSwitchUpDownCheck)
     ON_BN_CLICKED(IDC_FULLSCREEN_HIDE_CHECK, &CMainWndSettingsDlg::OnBnClickedFullscreenHideCheck)
     ON_BN_CLICKED(IDC_SPEED_SHORT_MODE_CHECK2, &CMainWndSettingsDlg::OnBnClickedSpeedShortModeCheck2)
+    ON_CBN_SELCHANGE(IDC_PRECISION_COMBO, &CMainWndSettingsDlg::OnPrecisionChanged)
+    ON_BN_CLICKED(IDC_PING_SLOT, &CMainWndSettingsDlg::OnPingSlotChanged)
     ON_CBN_SELCHANGE(IDC_UNIT_COMBO, &CMainWndSettingsDlg::OnCbnSelchangeUnitCombo)
     ON_BN_CLICKED(IDC_HIDE_UNIT_CHECK, &CMainWndSettingsDlg::OnBnClickedHideUnitCheck)
     ON_BN_CLICKED(IDC_HIDE_PERCENTAGE_CHECK, &CMainWndSettingsDlg::OnBnClickedHidePercentageCheck)
@@ -212,6 +216,11 @@ BOOL CMainWndSettingsDlg::OnInitDialog()
         ((CButton*)GetDlgItem(IDC_UNIT_BIT_RADIO))->SetCheck(TRUE);
 
     IniUnitCombo();
+    m_precision_combo.AddString(CCommon::LoadText(IDS_AUTO));
+    for (int i = 0; i <= 8; ++i)
+        m_precision_combo.AddString(std::to_wstring(i).c_str());
+    m_precision_combo.SetCurSel(m_data.speed_decimal_places + 1);
+    CheckDlgButton(IDC_PING_SLOT, m_data.ping_in_memory_slot ? BST_CHECKED : BST_UNCHECKED);
 
     m_hide_unit_chk.SetCheck(m_data.hide_unit);
     if (m_data.speed_unit == SpeedUnit::AUTO)
@@ -392,6 +401,16 @@ void CMainWndSettingsDlg::OnBnClickedSpeedShortModeCheck2()
     m_data.speed_short_mode = (((CButton*)GetDlgItem(IDC_SPEED_SHORT_MODE_CHECK2))->GetCheck() != 0);
 }
 
+
+void CMainWndSettingsDlg::OnPrecisionChanged()
+{
+    m_data.speed_decimal_places = m_precision_combo.GetCurSel() - 1;
+}
+
+void CMainWndSettingsDlg::OnPingSlotChanged()
+{
+    m_data.ping_in_memory_slot = IsDlgButtonChecked(IDC_PING_SLOT) == BST_CHECKED;
+}
 
 void CMainWndSettingsDlg::OnCbnSelchangeUnitCombo()
 {

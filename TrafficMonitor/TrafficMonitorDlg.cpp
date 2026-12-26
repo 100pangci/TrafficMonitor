@@ -154,6 +154,12 @@ CString CTrafficMonitorDlg::GetMouseTipsInfo()
         CCommon::LoadText(IDS_DOWNLOAD), CCommon::KBytesToString(theApp.m_today_down_traffic / 1024u)
     );
     tip_info += temp;
+    if (theApp.m_general_data.ping_enabled)
+    {
+        temp.Format(L"\r\nPing (%s): %s", theApp.m_general_data.PingAddress().c_str(),
+            CCommon::PingToString(theApp.m_ping_delay, theApp.m_main_wnd_data).GetString());
+        tip_info += temp;
+    }
     const CSkinFile::Layout& skin_layout{ theApp.m_cfg_data.m_show_more_info ? m_skin.GetLayoutInfo().layout_l : m_skin.GetLayoutInfo().layout_s }; //当前的皮肤布局
     if (!skin_layout.GetItem(TDI_UP).show)      //如果主窗口中没有显示上传速度，则在提示信息中显示上传速度
     {
@@ -172,7 +178,8 @@ CString CTrafficMonitorDlg::GetMouseTipsInfo()
         temp.Format(_T("\r\n%s: %d %%"), CCommon::LoadText(IDS_CPU_USAGE), theApp.m_cpu_usage);
         tip_info += temp;
     }
-    if (!skin_layout.GetItem(TDI_MEMORY).show)
+    if (!skin_layout.GetItem(TDI_MEMORY).show || (theApp.m_general_data.ping_enabled &&
+        theApp.m_main_wnd_data.ping_in_memory_slot && !skin_layout.GetItem(TDI_PING).show))
     {
         temp.Format(_T("\r\n%s: %s/%s (%d %%)"), CCommon::LoadText(IDS_MEMORY_USAGE),
             CCommon::KBytesToString(theApp.m_used_memory),
@@ -855,6 +862,13 @@ void CTrafficMonitorDlg::_OnOptions(int tab, CWnd* pParent)
     }
 }
 
+void CTrafficMonitorDlg::ConfigurePing(bool suspended)
+{
+    const auto& settings = theApp.m_general_data;
+    m_ping.Configure(suspended ? std::wstring{} : settings.PingAddress(), settings.ping_interval);
+    theApp.m_ping_delay = m_ping.Delay();
+}
+
 void CTrafficMonitorDlg::ApplySettings(COptionsDlg& optionsDlg)
 {
     bool is_hardware_monitor_item_changed = (optionsDlg.m_tab3_dlg.m_data.hardware_monitor_item != theApp.m_general_data.hardware_monitor_item);
@@ -879,6 +893,7 @@ void CTrafficMonitorDlg::ApplySettings(COptionsDlg& optionsDlg)
         CSingleLock sync(&theApp.m_minitor_lib_critical, TRUE);
         theApp.m_general_data = optionsDlg.m_tab3_dlg.m_data;
     }
+    ConfigurePing();
     theApp.SendSettingsToPlugin();
 
     CGeneralSettingsDlg::CheckTaskbarDisplayItem();
@@ -1266,6 +1281,7 @@ BOOL CTrafficMonitorDlg::OnInitDialog()
     if (theApp.m_cfg_data.m_hide_main_window || (theApp.m_cfg_data.m_position_x == 0 && theApp.m_cfg_data.m_position_y == 0))
         SetTransparency(0);
 
+    ConfigurePing();
     SetTimer(TASKBAR_TIMER, 100, NULL);
 
     return TRUE;  // 除非将焦点设置到控件，否则返回 TRUE
@@ -2056,6 +2072,12 @@ void CTrafficMonitorDlg::OnTimer(UINT_PTR nIDEvent)
 
     if (nIDEvent == TASKBAR_TIMER)
     {
+        const int delay = m_ping.Delay();
+        if (delay != theApp.m_ping_delay)
+        {
+            theApp.m_ping_delay = delay;
+            OnMonitorInfoUpdated(0, 0);
+        }
         ++m_taskbar_timer_cnt;
         //定期检查任务栏窗口的宿主任务栏是否发生了变化
         //（比如显示器配置发生变化后，任务栏窗口被重建，或者用户切换了目标显示器）
@@ -2559,6 +2581,7 @@ void CTrafficMonitorDlg::OnShowNotifyIcon()
 
 void CTrafficMonitorDlg::OnDestroy()
 {
+    m_ping.Stop();
     CDialog::OnDestroy();
 
     //程序退出时删除通知栏图标
@@ -3195,6 +3218,7 @@ UINT CTrafficMonitorDlg::OnPowerBroadcast(UINT nPowerEvent, LPARAM nEventData)
     if (nPowerEvent == PBT_APMSUSPEND || nPowerEvent == PBT_APMRESUMEAUTOMATIC ||
         nPowerEvent == PBT_APMRESUMESUSPEND || nPowerEvent == PBT_APMRESUMECRITICAL)
     {
+        ConfigurePing(nPowerEvent == PBT_APMSUSPEND);
         KillTimer(INIT_CONNECT_TIMER);
         KillTimer(DELAY_TIMER);
         CSingleLock sync(&m_conn_critical, TRUE);

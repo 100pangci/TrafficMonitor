@@ -7,6 +7,8 @@
 
 #include "NetworkInfoDlg.h"
 #include "TrafficSampler.h"
+#include "PingHelper.h"
+#include "PingMonitor.h"
 #include <atomic>
 #include "afxwin.h"
 #include "StaticEx.h"
@@ -65,6 +67,8 @@ protected:
     // UI thread owns enumeration and menus. The worker samples under this lock.
     CCriticalSection m_conn_critical;
     TrafficSampler m_sampler;
+    PingMonitor m_ping{ CPingHelper::Ping };
+    void ConfigurePing(bool suspended = false);
     unsigned m_resume_attempts{};
     DWORD m_last_interface_count{ MAXDWORD };
 

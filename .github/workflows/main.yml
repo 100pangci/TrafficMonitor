@@ -16,11 +16,13 @@ permissions:
 
 jobs:
   test:
-    name: Traffic counter regression tests
+    name: Traffic, precision and Ping regression tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/TrafficSamplerTest.cpp -o /tmp/traffic-test && /tmp/traffic-test
+
+      - run: g++ -std=c++17 -pthread -Wall -Wextra -Werror tests/MonitorTest.cpp -o /tmp/monitor-test && /tmp/monitor-test
 
   build:
     name: Build ${{ matrix.edition }} ${{ matrix.arch }}
@@ -97,6 +99,14 @@ jobs:
       - name: Add MSBuild to PATH
         uses: microsoft/setup-msbuild@v3
 
+      - name: Test Windows ICMP loopback
+        if: matrix.artifact_name == 'package_standard_x64'
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\Common7\Tools\VsDevCmd.bat" -arch=x64
+          cl /nologo /std:c++17 /utf-8 /EHsc tests\PingWindowsTest.cpp TrafficMonitor\PingHelper.cpp /Fe:PingTest.exe || exit /b 1
+          PingTest.exe
+
       - name: Build
         shell: pwsh
         run: |
@@ -172,9 +182,7 @@ jobs:
     if: >-
       startsWith(github.ref, 'refs/tags/') ||
       (github.event_name == 'push' && github.ref == 'refs/heads/master' &&
-       startsWith(github.event.head_commit.message, 'Release V1.87.1 (#1)'))
-    env:
-      RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'V1.87.1' }}
+       startsWith(github.event.head_commit.message, 'Release V'))
     runs-on: windows-2022
     permissions:
       contents: write
@@ -192,7 +200,15 @@ jobs:
       - name: Generate release notes
         shell: pwsh
         run: |
-          $tag = $env:RELEASE_TAG
+          $tag = $env:GITHUB_REF_NAME
+          if ($env:GITHUB_REF_TYPE -eq "branch") {
+            $title = git log -1 --format=%s
+            if ($title -cnotmatch '^Release (V[0-9]+(?:\.[0-9]+)+) \(#[0-9]+\)$') {
+              throw "Expected a versioned release merge title"
+            }
+            $tag = $Matches[1]
+          }
+          "TAG=$tag" >> $env:GITHUB_ENV
           $version = $tag -replace '^[Vv]', ''
 
           $headerMatch = Select-String -Path "TrafficMonitor/stdafx.h" -Pattern '#define\s+VERSION\s+L"([^"]+)"'
@@ -206,7 +222,7 @@ jobs:
 
           function Get-VersionSection([string]$path, [string]$version) {
             $text = Get-Content $path -Raw -Encoding UTF8
-            $pattern = "(?ms)^## V" + [regex]::Escape($version) + "[^\r\n]*\r?\n.*?(?=^## V|\z)"
+            $pattern = "(?ms)^## V" + [regex]::Escape($version) + "(?=\s|$)[^\r\n]*\r?\n.*?(?=^## V|\z)"
             $match = [regex]::Match($text, $pattern)
             if ($match.Success) {
               return $match.Value.Trim()
@@ -227,7 +243,6 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ env.RELEASE_TAG }}
         run: |
           $files = @(Get-ChildItem "release" -Filter "*.zip" -File | ForEach-Object { $_.FullName })
           if ($files.Count -ne 6) {
