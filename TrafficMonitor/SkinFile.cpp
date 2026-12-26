@@ -532,6 +532,7 @@ void CSkinFile::DrawPreview(CDC* pDC, CRect rect)
                         plugin_item->DrawItem(draw.GetDC()->GetSafeHdc(), point.x, point.y, layout_item.width, m_layout_info.text_height, brightness >= 128);
                         if (plugin != nullptr && plugin->GetAPIVersion() >= 8)
                             plugin_item->DrawItemEx(&draw, rect.left, rect.top, rect.Width(), rect.Height(), brightness >= 128);
+                        draw.ResetDrawRect();
                     }
                     else
                     {
@@ -717,6 +718,7 @@ void CSkinFile::DrawItemsInfo(IDrawCommon& drawer, Layout& layout, CFont& font) 
                 plugin_item->DrawItem(drawer.GetDC()->GetSafeHdc(), layout_item.x, layout_item.y, layout_item.width, m_layout_info.text_height, brightness >= 128);
                 if (plugin != nullptr && plugin->GetAPIVersion() >= 8)
                     plugin_item->DrawItemEx(&drawer, layout_item.x, layout_item.y, layout_item.width, m_layout_info.text_height, brightness >= 128);
+                drawer.ResetDrawRect();
             }
             else
             {
@@ -776,6 +778,9 @@ string CSkinFile::GetDisplayItemXmlNodeName(DisplayItem display_item)
         break;
     case TDI_CPU_FREQ:
         return "cpu_freq";
+        break;
+    case TDI_UPTIME:
+        return "uptime";
         break;
     default:
         return string();

@@ -21,11 +21,13 @@ public:
     void SetBackColor(COLORREF back_color, BYTE alpha) override;
     void DrawWindowText(CRect rect, LPCTSTR lpszString, COLORREF color, Alignment align, bool draw_back_ground, bool multi_line, BYTE alpha) override;
     void SetDrawRect(CRect rect) override;
+    void ResetDrawRect() override;
     void FillRect(CRect rect, COLORREF color, BYTE alpha) override;
     void DrawRectOutLine(CRect rect, COLORREF color, int width, bool dot_line, BYTE alpha, int radius = 0) override;
     void DrawLine(CPoint start_point, CPoint end_point, COLORREF color, BYTE alpha) override;
     void SetTextColor(const COLORREF color, BYTE alpha) override;
     void DrawBitmap(HBITMAP hbitmap, CPoint start_point, CSize size, StretchMode stretch_mode, BYTE alpha) override;
+    void DrawBitmapRegion(HBITMAP hbitmap, CRect src_rect, CRect dest_rect, StretchMode stretch_mode, BYTE alpha) override;
     void DrawIcon(HICON hIcon, CPoint start_point, CSize size) override;
     virtual CDC* GetDC() override;
     virtual int GetTextWidth(LPCTSTR lpszString) override;

@@ -3,7 +3,7 @@
 
 int IDrawCommon::GetAPIVersion()
 {
-    return 0;
+    return 9;
 }
 
 void IDrawCommon::DrawWindowText(int x, int y, int w, int h, const wchar_t* lpszString, unsigned long color, Alignment align, bool multi_line, unsigned char alpha)
@@ -33,6 +33,11 @@ void IDrawCommon::DrawRectOutLine(int x, int y, int w, int h, unsigned long colo
 void IDrawCommon::DrawBitmap(void* hbitmap, int x, int y, int w, int h, StretchMode stretch_mode, unsigned char alpha)
 {
     DrawBitmap((HBITMAP)hbitmap, CPoint(x, y), CSize(w, h), stretch_mode, alpha);
+}
+
+void IDrawCommon::DrawBitmap(void* hbitmap, int src_x, int src_y, int src_w, int src_h, int dest_x, int dest_y, int dest_w, int dest_h, StretchMode stretch_mode, unsigned char alpha)
+{
+    DrawBitmapRegion((HBITMAP)hbitmap, CRect(CPoint(src_x, src_y), CSize(src_w, src_h)), CRect(CPoint(dest_x, dest_y), CSize(dest_w, dest_h)), stretch_mode, alpha);
 }
 
 void IDrawCommon::DrawIcon(void* hIcon, int x, int y, int w, int h)

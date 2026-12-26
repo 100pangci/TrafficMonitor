@@ -82,6 +82,12 @@ void CDrawCommonEx::SetDrawRect(CRect rect)
     m_pGraphics->SetClip(CGdiPlusHelper::CRectToGdiplusRect(rect));
 }
 
+void CDrawCommonEx::ResetDrawRect()
+{
+    if (m_pGraphics != nullptr)
+        m_pGraphics->ResetClip();
+}
+
 void CDrawCommonEx::FillRect(CRect rect, COLORREF color, BYTE alpha)
 {
     Gdiplus::RectF rect_gdiplus = CGdiPlusHelper::CRectToGdiplusRect(rect);
@@ -200,6 +206,33 @@ void CDrawCommonEx::DrawBitmap(HBITMAP hbitmap, CPoint start_point, CSize size, 
     m_pGraphics->SetInterpolationMode(Gdiplus::InterpolationMode::InterpolationModeHighQuality);
     DrawCommonHelper::ImageDrawAreaConvert(CSize(bm.GetWidth(), bm.GetHeight()), start_point, size, stretch_mode);
     m_pGraphics->DrawImage(&bm, INT(start_point.x), INT(start_point.y), INT(size.cx), INT(size.cy));
+}
+
+void CDrawCommonEx::DrawBitmapRegion(HBITMAP hbitmap, CRect src_rect, CRect dest_rect, StretchMode stretch_mode, BYTE alpha)
+{
+    if (m_pGraphics == nullptr)
+        return;
+    Gdiplus::Bitmap bm(hbitmap, NULL);
+    if (bm.GetLastStatus() != Gdiplus::Ok)
+        return;
+    CRect bitmap_rect(0, 0, bm.GetWidth(), bm.GetHeight());
+    if (src_rect.IsRectEmpty())
+        src_rect = bitmap_rect;
+    CRect clipped_src = src_rect;
+    clipped_src.IntersectRect(src_rect, bitmap_rect);
+    if (clipped_src.IsRectEmpty())
+        return;
+
+    CPoint dest_point = dest_rect.TopLeft();
+    CSize dest_size = dest_rect.Size();
+    DrawCommonHelper::ImageDrawAreaConvert(clipped_src.Size(), dest_point, dest_size, stretch_mode);
+    m_pGraphics->SetInterpolationMode(Gdiplus::InterpolationMode::InterpolationModeHighQuality);
+    if (stretch_mode == StretchMode::FILL)
+        m_pGraphics->SetClip(CGdiPlusHelper::CRectToGdiplusRect(dest_rect));
+    m_pGraphics->DrawImage(&bm, INT(dest_point.x), INT(dest_point.y), INT(dest_size.cx), INT(dest_size.cy),
+        clipped_src.left, clipped_src.top, clipped_src.Width(), clipped_src.Height(), Gdiplus::UnitPixel);
+    if (stretch_mode == StretchMode::FILL)
+        m_pGraphics->ResetClip();
 }
 
 void CDrawCommonEx::DrawIcon(HICON hIcon, CPoint start_point, CSize size)

@@ -157,6 +157,8 @@ If LibreHardwareMonitor cannot display the temperature of the corresponding hard
 
 If the latest version of LibreHardwareMonitor can display the hardware temperature normally, replace the LibreHardwareMonitorLib.dll files in the TrafficMonitor folder with the downloaded the LibreHardwareMonitorLib.dll files may solve this problem.
 
+The current version bundles LibreHardwareMonitorLib 0.9.6, which no longer uses the vulnerable WinRing0 driver and uses the PawnIO driver to read low-level hardware sensors instead. If hardware monitoring is enabled but CPU temperatures or other readings cannot be obtained, please install the PawnIO driver first: run `winget install namazso.PawnIO` in a command prompt, or download and install it from https://pawnio.eu, then restart TrafficMonitor.
+
 **Note: The hardware monitoring function (including temperature monitoring and GPU usage monitoring) may have some problems, which may cause more CPU and memory usage. According to feedback from some users, turning on the temperature function will cause problems such as program crashes and system crashes. Please decide to turn on the hardware monitoring function after you are aware of the above risks. Otherwise, please do not use the hardware monitoring function.**
 
 ## The program prompts that "MSVC\*.dll" or "mfc\*.dll" cannot be found when the program starts

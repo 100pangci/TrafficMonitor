@@ -183,7 +183,7 @@ public:
      * @attention 插件开发者不应该修改这里的返回值，也不应该重写此虚函数。
      * @return  int
      */
-    virtual int GetAPIVersion() const { return 8; }
+    virtual int GetAPIVersion() const { return 9; }
 
     /**
      * @brief   获取插件显示项目的对象
@@ -580,6 +580,22 @@ public:
      * @return  HDC格式句柄
      */
     virtual void* GetHDC() = 0;
+
+    /**
+     * @brief   绘制位图中的指定区域到目标区域
+     * @param   hbitmap 位图的句柄
+     * @param   src_x 源位图中的起始x坐标
+     * @param   src_y 源位图中的起始y坐标
+     * @param   src_w 源区域的宽度
+     * @param   src_h 源区域的高度
+     * @param   dest_x 目标区域的起始x坐标
+     * @param   dest_y 目标区域的起始y坐标
+     * @param   dest_w 目标区域的宽度
+     * @param   dest_h 目标区域的高度
+     * @param   stretch_mode 拉伸模式
+     * @param   alpha 透明度，0~255
+     */
+    virtual void DrawBitmap(void* hbitmap, int src_x, int src_y, int src_w, int src_h, int dest_x, int dest_y, int dest_w, int dest_h, StretchMode stretch_mode = StretchMode::STRETCH, unsigned char alpha = 255) = 0;
 };
 
 

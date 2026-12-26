@@ -136,6 +136,9 @@ bool create_auto_start_task_for_this_user(bool runElevated)
 
     hr = pSettings->put_StartWhenAvailable(VARIANT_FALSE);
     ExitOnFailure(hr, "Cannot put_StartWhenAvailable setting info: %x", hr);
+    //设置为正常优先级，避免默认低于标准优先级导致高负载时监控更新被暂停
+    hr = pSettings->put_Priority(4);
+    ExitOnFailure(hr, "Cannot put_Priority setting info: %x", hr);
     hr = pSettings->put_StopIfGoingOnBatteries(VARIANT_FALSE);
     ExitOnFailure(hr, "Cannot put_StopIfGoingOnBatteries setting info: %x", hr);
     hr = pSettings->put_ExecutionTimeLimit(_bstr_t(L"PT0S")); //Unlimited

@@ -1004,6 +1004,8 @@ public:
     void DrawWindowText(CRect rect, LPCTSTR lpszString, COLORREF color, Alignment align = Alignment::LEFT, bool draw_back_ground = false, bool multi_line = false, BYTE alpha = 255) override;
     // 设置绘图剪辑区域
     void SetDrawRect(CRect rect) override;
+    // 恢复默认绘图剪辑区域
+    void ResetDrawRect() override;
     // 用纯色填充矩形
     void FillRect(CRect rect, COLORREF color, BYTE alpha = 255) override;
     // 绘制矩形边框。如果dot_line为true，则为虚线
@@ -1015,6 +1017,7 @@ public:
     // （注意：当stretch_mode设置为StretchMode::FILL（填充）时，会设置绘图剪辑区域，如果之后需要绘制其他图形，
     // 需要重新设置绘图剪辑区域，否则图片外的区域会无法绘制）
     void DrawBitmap(HBITMAP hbitmap, CPoint start_point, CSize size, StretchMode stretch_mode = StretchMode::STRETCH, BYTE alpha = 255) override;
+    void DrawBitmapRegion(HBITMAP hbitmap, CRect src_rect, CRect dest_rect, StretchMode stretch_mode = StretchMode::STRETCH, BYTE alpha = 255) override;
     void DrawIcon(HICON hIcon, CPoint start_point, CSize size) override;
     virtual CDC* GetDC() override;
     virtual void GetTextExtent(const wchar_t* lpszString, int& w, int& h) override;

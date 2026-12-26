@@ -192,10 +192,14 @@ SkinSettingData MainWndSettingData::ToSkinSettingData() const
 ///////////////////////////////////////////////////////////////////////////////////
 bool TaskBarSettingData::IsTaskbarTransparent() const
 {
+    //在Windows 10深色模式下，透明的表示方式是transparent_color为0；
+    //切换到深色/浅色主题时不能因此把它误判成不透明，否则透明选项会被自动关闭
+    if (transparent_color == 0)
+        return true;
     if (CWindowsSettingHelper::IsWindows10LightTheme() || theApp.m_win_version.IsWindows8Or8point1() || theApp.IsWindows11Taskbar())
         return (transparent_color == back_color);
     else
-        return transparent_color == 0;
+        return false;
 }
 
 void TaskBarSettingData::SetTaskabrTransparent(bool transparent)

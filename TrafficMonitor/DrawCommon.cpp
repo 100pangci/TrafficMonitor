@@ -53,6 +53,12 @@ void CDrawCommon::SetDrawRect(CRect rect)
     m_pDC->SelectClipRgn(&rgn);
 }
 
+void CDrawCommon::ResetDrawRect()
+{
+    if (m_pDC != nullptr && m_pDC->GetSafeHdc() != NULL)
+        m_pDC->SelectClipRgn(nullptr);
+}
+
 void CDrawCommon::SetDrawRect(CDC* pDC, CRect rect)
 {
     CRgn rgn;
@@ -93,6 +99,45 @@ void CDrawCommon::DrawBitmap(HBITMAP hbitmap, CPoint start_point, CSize size, St
     if (!bitmap.Attach(hbitmap))
         return;
     DrawBitmap(bitmap, start_point, size, stretch_mode);
+    bitmap.Detach();
+}
+
+void CDrawCommon::DrawBitmapRegion(HBITMAP hbitmap, CRect src_rect, CRect dest_rect, StretchMode stretch_mode, BYTE)
+{
+    if (m_pDC == nullptr || m_pDC->GetSafeHdc() == NULL)
+        return;
+    CBitmap bitmap;
+    if (!bitmap.Attach(hbitmap))
+        return;
+    BITMAP bm{};
+    GetObject(bitmap, sizeof(BITMAP), &bm);
+    CRect bitmap_rect(0, 0, bm.bmWidth, bm.bmHeight);
+    if (src_rect.IsRectEmpty())
+        src_rect = bitmap_rect;
+    CRect clipped_src = src_rect;
+    clipped_src.IntersectRect(src_rect, bitmap_rect);
+    if (clipped_src.IsRectEmpty())
+    {
+        bitmap.Detach();
+        return;
+    }
+
+    CPoint dest_point = dest_rect.TopLeft();
+    CSize dest_size = dest_rect.Size();
+    DrawCommonHelper::ImageDrawAreaConvert(clipped_src.Size(), dest_point, dest_size, stretch_mode);
+
+    CDC memDC;
+    memDC.CreateCompatibleDC(m_pDC);
+    memDC.SelectObject(&bitmap);
+    m_pDC->SetStretchBltMode(HALFTONE);
+    m_pDC->SetBrushOrg(0, 0);
+    if (stretch_mode == StretchMode::FILL)
+        SetDrawRect(dest_rect);
+    m_pDC->StretchBlt(dest_point.x, dest_point.y, dest_size.cx, dest_size.cy, &memDC,
+        clipped_src.left, clipped_src.top, clipped_src.Width(), clipped_src.Height(), SRCCOPY);
+    if (stretch_mode == StretchMode::FILL)
+        ResetDrawRect();
+    memDC.DeleteDC();
     bitmap.Detach();
 }
 

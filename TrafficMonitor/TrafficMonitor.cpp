@@ -163,8 +163,15 @@ void CTrafficMonitorApp::LoadConfig()
     m_taskbar_data.transparent_color = ini.GetInt(_T("task_bar"), _T("transparent_color"), m_taskbar_data.dft_transparent_color);
     if (m_taskbar_data.IsTaskbarTransparent()) //如果任务栏背景透明，则需要将颜色转换一下
     {
-        CCommon::TransparentColorConvert(m_taskbar_data.back_color);
-        CCommon::TransparentColorConvert(m_taskbar_data.transparent_color);
+        if (CWindowsSettingHelper::IsWindows10LightTheme() || m_win_version.IsWindows8Or8point1() || IsWindows11Taskbar())
+        {
+            m_taskbar_data.SetTaskabrTransparent(true);
+        }
+        else
+        {
+            CCommon::TransparentColorConvert(m_taskbar_data.back_color);
+            m_taskbar_data.transparent_color = 0;
+        }
     }
     m_taskbar_data.status_bar_color = ini.GetInt(_T("task_bar"), _T("status_bar_color"), m_taskbar_data.dft_status_bar_color);
     //m_taskbar_data.text_color = GetPrivateProfileInt(_T("task_bar"), _T("task_bar_text_color"), 0x00ffffffU, m_config_path.c_str());

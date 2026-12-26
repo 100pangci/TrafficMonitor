@@ -394,6 +394,8 @@ void CTaskBarDlg::DrawPluginItem(IDrawCommon& drawer, IPluginItem* item, CRect r
         }
         if (plugin != nullptr && plugin->GetAPIVersion() >= 8)
             item->DrawItemEx(&drawer, rect.left, rect.top, rect.Width(), rect.Height(), background_brightness < 128);
+        //恢复插件可能设置的绘图剪辑区域，避免影响后续显示项的绘制
+        drawer.ResetDrawRect();
     }
     else
     {
@@ -723,6 +725,9 @@ CString CTaskBarDlg::GetMouseTipsInfo()
         temp.Format(_T("\r\n%s: %d %%"), CCommon::LoadText(IDS_HDD_USAGE), theApp.m_hdd_usage);
         tip_info += temp;
     }
+
+    temp.Format(_T("\r\n%s: %s"), CCommon::LoadText(IDS_SYSTEM_UPTIME), CCommon::GetSystemUpTimeString().GetString());
+    tip_info += temp;
 
     //添加插件项目的鼠标提示
     tip_info += theApp.GetPlauginTooltipInfo().c_str();

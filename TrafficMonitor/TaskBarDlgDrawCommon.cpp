@@ -1405,8 +1405,15 @@ void CTaskBarDlgDrawCommon::ResetClippedStateIfSet()
 {
     if (m_is_clipped)
     {
-        m_p_device_context->PopAxisAlignedClip();
+        if (m_p_device_context != nullptr)
+            m_p_device_context->PopAxisAlignedClip();
+        m_is_clipped = false;
     }
+}
+
+void CTaskBarDlgDrawCommon::ResetDrawRect()
+{
+    ResetClippedStateIfSet();
 }
 
 void CTaskBarDlgDrawCommon::Create(
@@ -1795,6 +1802,47 @@ void CTaskBarDlgDrawCommon::DrawBitmap(HBITMAP hbitmap, CPoint start_point, CSiz
     draw_rect_f.right = draw_rect_f.left + size.cx;
     draw_rect_f.bottom = draw_rect_f.top + size.cy;
     m_p_device_context->DrawBitmap(p_d2d1_bitmap.Get(), draw_rect_f, opacity);
+}
+
+void CTaskBarDlgDrawCommon::DrawBitmapRegion(HBITMAP hbitmap, CRect src_rect, CRect dest_rect, StretchMode stretch_mode, BYTE alpha)
+{
+    if (m_p_device_context == nullptr)
+        return;
+    auto p_d2d1_bitmap = m_p_d2d1_device_context_support->GetCachedBitmap(hbitmap);
+    if (!p_d2d1_bitmap)
+        p_d2d1_bitmap = ResourceBitmapCreator<HBITMAP>::Create(m_p_device_context, hbitmap);
+    if (!p_d2d1_bitmap)
+        return;
+
+    auto bitmap_size = p_d2d1_bitmap->GetPixelSize();
+    CRect bitmap_rect(0, 0, static_cast<int>(bitmap_size.width), static_cast<int>(bitmap_size.height));
+    if (src_rect.IsRectEmpty())
+        src_rect = bitmap_rect;
+    CRect clipped_src = src_rect;
+    clipped_src.IntersectRect(src_rect, bitmap_rect);
+    if (clipped_src.IsRectEmpty())
+        return;
+
+    CPoint dest_point = dest_rect.TopLeft();
+    CSize dest_size = dest_rect.Size();
+    DrawCommonHelper::ImageDrawAreaConvert(clipped_src.Size(), dest_point, dest_size, stretch_mode);
+    D2D1_RECT_F draw_rect_f{
+        static_cast<float>(dest_point.x),
+        static_cast<float>(dest_point.y),
+        static_cast<float>(dest_point.x + dest_size.cx),
+        static_cast<float>(dest_point.y + dest_size.cy)};
+    D2D1_RECT_F src_rect_f{
+        static_cast<float>(clipped_src.left),
+        static_cast<float>(clipped_src.top),
+        static_cast<float>(clipped_src.right),
+        static_cast<float>(clipped_src.bottom)};
+    const float opacity = static_cast<float>(alpha) / 255.f;
+    if (stretch_mode == StretchMode::FILL)
+        SetDrawRect(dest_rect);
+    m_p_device_context->DrawBitmap(p_d2d1_bitmap.Get(), draw_rect_f, opacity,
+        D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, src_rect_f);
+    if (stretch_mode == StretchMode::FILL)
+        ResetClippedStateIfSet();
 }
 
 void CTaskBarDlgDrawCommon::DrawIcon(HICON hIcon, CPoint start_point, CSize size)

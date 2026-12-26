@@ -79,6 +79,7 @@ CString CommonDisplayItem::GetItemName() const
         case TDI_HDD_USAGE: return CCommon::LoadText(IDS_HDD_USAGE);
         case TDI_CPU_FREQ: return CCommon::LoadText(IDS_CPU_FREQ);
         case TDI_TODAY_TRAFFIC: return CCommon::LoadText(IDS_TRAFFIC_USED);
+        case TDI_UPTIME: return CCommon::LoadText(IDS_SYSTEM_UPTIME);
         default:
             ASSERT(false);
             break;
@@ -116,6 +117,9 @@ std::wstring CommonDisplayItem::DefaultString(bool is_main_window) const
             break;
         case TDI_TODAY_TRAFFIC:
             default_text = CCommon::LoadText(IDS_TRAFFIC_USED, _T(": "));
+            break;
+        case TDI_UPTIME:
+            default_text = CCommon::LoadText(IDS_SYSTEM_UPTIME, _T(": "));
             break;
         case TDI_CPU:
             default_text = _T("CPU: ");
@@ -176,6 +180,7 @@ const wchar_t* CommonDisplayItem::GetItemIniKeyName() const
         case TDI_TOTAL_SPEED: return L"total_speed_string";
         case TDI_CPU_FREQ: return L"cpu_freq_string";
         case TDI_TODAY_TRAFFIC: return L"today_traffic_string";
+        case TDI_UPTIME: return L"uptime_string";
         }
         ASSERT(FALSE);
         return L"";
@@ -233,6 +238,14 @@ CString CommonDisplayItem::GetItemValueText(bool is_main_window) const
                 str_value = CCommon::DataSizeToString(static_cast<unsigned long long>(theApp.m_used_memory) * 1024, cfg_data->separate_value_unit_with_space);
             else if (cfg_data->memory_display == MemoryDisplay::MEMORY_AVAILABLE)
                 str_value = CCommon::DataSizeToString((static_cast<unsigned long long>(theApp.m_total_memory) - static_cast<unsigned long long>(theApp.m_used_memory)) * 1024, cfg_data->separate_value_unit_with_space);
+            else if (cfg_data->memory_display == MemoryDisplay::MEMORY_COMMITTED)
+            {
+                const auto bytes = theApp.m_committed_memory_bytes.load();
+                if (bytes >= 0)
+                    str_value = CCommon::DataSizeToString(static_cast<unsigned long long>(bytes), cfg_data->separate_value_unit_with_space);
+                else
+                    str_value = L"--";
+            }
             else
                 str_value = CCommon::UsageToString(theApp.m_memory_usage, *cfg_data);
             break;
@@ -268,6 +281,10 @@ CString CommonDisplayItem::GetItemValueText(bool is_main_window) const
         case TDI_TODAY_TRAFFIC:
             str_value = CCommon::KBytesToString((theApp.m_today_up_traffic + theApp.m_today_down_traffic) / 1024u);
             break;
+        //开机时长
+        case TDI_UPTIME:
+            str_value = CCommon::GetSystemUpTimeString();
+            break;
         default:
             break;
         }
@@ -299,11 +316,17 @@ CString CommonDisplayItem::GetItemValueSampleText(bool is_main_window) const
         case TDI_TODAY_TRAFFIC:
             sample_str = _T("100 MB");
             break;
+        case TDI_UPTIME:
+            sample_str.Format(CCommon::LoadText(IDS_HOUR_MINUTE_SECOND), 999, 59, 59);
+            break;
         case TDI_CPU:
             sample_str = _T("50 %");
             break;
         case TDI_MEMORY:
-            sample_str = _T("51 %");
+            if (theApp.m_main_wnd_data.memory_display == MemoryDisplay::USAGE_PERCENTAGE)
+                sample_str = _T("51 %");
+            else
+                sample_str = CCommon::DataSizeToString(8ull * 1024 * 1024 * 1024, theApp.m_main_wnd_data.separate_value_unit_with_space);
             break;
         case TDI_CPU_TEMP: case TDI_GPU_TEMP: case TDI_HDD_TEMP: case TDI_MAIN_BOARD_TEMP:
             sample_str = _T("40 °C");
@@ -357,6 +380,12 @@ CString CommonDisplayItem::GetItemValueSampleText(bool is_main_window) const
         case TDI_HDD_USAGE:
         {
             const auto& cfg = theApp.m_taskbar_data;
+            if (item_type == TDI_MEMORY && cfg.memory_display == MemoryDisplay::MEMORY_COMMITTED)
+            {
+                //提交量可超过物理内存，单位切换前数值四舍五入可能达到1024.00
+                sample_str = CCommon::DataSizeToString(1024ull * 1024 * 1024 - 1, cfg.separate_value_unit_with_space);
+                break;
+            }
             if (item_type == TDI_MEMORY && (cfg.memory_display == MemoryDisplay::MEMORY_USED || cfg.memory_display == MemoryDisplay::MEMORY_AVAILABLE))
             {
                 //切换单位前，数值保留两位小数后可能显示为1024.00
@@ -410,6 +439,12 @@ CString CommonDisplayItem::GetItemValueSampleText(bool is_main_window) const
                 sample_str = _T("1023.99 MB");
             else
                 sample_str = _T("1023.99MB");
+        }
+            break;
+        //开机时长
+        case TDI_UPTIME:
+        {
+            sample_str.Format(CCommon::LoadText(IDS_HOUR_MINUTE_SECOND), 999, 59, 59);
         }
             break;
         }

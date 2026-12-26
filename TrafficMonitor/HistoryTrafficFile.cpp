@@ -25,6 +25,47 @@ HistoryTraffic CHistoryTrafficFile::CreateTodayTraffic() const
 	return today_traffic;
 }
 
+static void AppendTrafficRecordToString(string& content, const HistoryTraffic& traffic)
+{
+    char buff[64];
+    if (traffic.mixed)
+    {
+        sprintf_s(buff, "%.4d/%.2d/%.2d %llu", traffic.year, traffic.month,
+            traffic.day, traffic.down_kBytes);
+    }
+    else
+    {
+        sprintf_s(buff, "%.4d/%.2d/%.2d %llu/%llu", traffic.year, traffic.month,
+            traffic.day, traffic.up_kBytes, traffic.down_kBytes);
+    }
+    content += buff;
+    content += '\n';
+}
+
+//将完整内容一次性写入临时文件，成功后再替换原文件，避免写入被中断时损坏历史数据
+static bool WriteStringToFileAtomically(const wstring& file_path, const string& content)
+{
+    wstring temp_path = file_path + L".tmp";
+    ofstream file{ temp_path, std::ios::binary | std::ios::trunc };
+    if (!file.is_open())
+        return false;
+    file.write(content.data(), static_cast<std::streamsize>(content.size()));
+    file.flush();
+    bool write_success = file.good();
+    file.close();
+    if (!write_success || file.fail())
+    {
+        DeleteFileW(temp_path.c_str());
+        return false;
+    }
+    if (!MoveFileExW(temp_path.c_str(), file_path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+    {
+        DeleteFileW(temp_path.c_str());
+        return false;
+    }
+    return true;
+}
+
 void CHistoryTrafficFile::WriteTrafficRecord(ofstream& file, const HistoryTraffic& traffic) const
 {
 	char buff[64];
@@ -52,29 +93,25 @@ void CHistoryTrafficFile::UpdateCache() const
 
 void CHistoryTrafficFile::Save() const
 {
-	ofstream file{ m_file_path };
-	if (!file.is_open())
-	{
-		return;
-	}
+    string content;
+    size_t total_size = 1 + m_history_traffics.size();
+    content.reserve(64 + total_size * 32);
+    char buff[64];
 
-	char buff[64];
-	
-	// 第一行：总记录数（今天的记录 + 历史记录）
-	size_t total_size = 1 + m_history_traffics.size();
-	sprintf_s(buff, "lines: \"%u\"", static_cast<unsigned int>(total_size));
-	file << buff << "\n";
+    // 第一行：总记录数（今天的记录 + 历史记录）
+    sprintf_s(buff, "lines: \"%u\"\n", static_cast<unsigned int>(total_size));
+    content += buff;
 
-	// 第二行：今天的记录
-	WriteTrafficRecord(file, m_today_traffic);
+    // 第二行：今天的记录
+    AppendTrafficRecordToString(content, m_today_traffic);
 
-	// 第三行及之后：历史记录链表
-	for (const auto& history_traffic : m_history_traffics)
-	{
-		WriteTrafficRecord(file, history_traffic);
-	}
+    // 第三行及之后：历史记录链表
+    for (const auto& history_traffic : m_history_traffics)
+    {
+        AppendTrafficRecordToString(content, history_traffic);
+    }
 
-	file.close();
+    WriteStringToFileAtomically(m_file_path, content);
 }
 
 bool CHistoryTrafficFile::IsTodayRecord() const
@@ -145,29 +182,26 @@ void CHistoryTrafficFile::SaveTodayOnly() const
 		return;
 	}
 
-	// 写入更新后的文件
-	ofstream out_file{ m_file_path };
-	if (!out_file.is_open())
-	{
-		return;
-	}
-
-	// 第一行：lines计数（今天的记录 + 历史记录）
+	// 写入更新后的文件（一次性写入临时文件后替换原文件）
+	string content;
 	size_t total_size = 1 + m_history_traffics.size();
+	content.reserve(64 + remaining_lines.size() * 32);
 	char buff[64];
-	sprintf_s(buff, "lines: \"%u\"", static_cast<unsigned int>(total_size));
-	out_file << buff << "\n";
+	// 第一行：lines计数（今天的记录 + 历史记录）
+	sprintf_s(buff, "lines: \"%u\"\n", static_cast<unsigned int>(total_size));
+	content += buff;
 
 	// 第二行：今天的记录
-	WriteTrafficRecord(out_file, m_today_traffic);
+	AppendTrafficRecordToString(content, m_today_traffic);
 
 	// 剩余行：从文件读取，直接写入（不格式化）
 	for (const auto& line : remaining_lines)
 	{
-		out_file << line << "\n";
+		content += line;
+		content += '\n';
 	}
 
-	out_file.close();
+	WriteStringToFileAtomically(m_file_path, content);
 }
 
 void CHistoryTrafficFile::Load()

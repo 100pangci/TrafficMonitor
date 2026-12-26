@@ -196,8 +196,69 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <Reference Include="LibreHardwareMonitorLib">
-      <HintPath>LibreHardwareMonitorLib.dll</HintPath>
+    <Reference Include="LibreHardwareMonitorLib" Condition="'$(Platform)'=='x64'">
+      <HintPath>libs\x64\LibreHardwareMonitorLib.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="LibreHardwareMonitorLib" Condition="'$(Platform)'=='Win32'">
+      <HintPath>libs\x86\LibreHardwareMonitorLib.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="LibreHardwareMonitorLib" Condition="'$(Platform)'=='ARM64EC'">
+      <HintPath>libs\arm64\LibreHardwareMonitorLib.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="BlackSharp.Core">
+      <HintPath>libs\BlackSharp.Core.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="DiskInfoToolkit">
+      <HintPath>libs\DiskInfoToolkit.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="HidSharp">
+      <HintPath>libs\HidSharp.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="RAMSPDToolkit-NDD">
+      <HintPath>libs\RAMSPDToolkit-NDD.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="System.Management">
+      <HintPath>libs\System.Management.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="System.Memory">
+      <HintPath>libs\System.Memory.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="System.Threading.AccessControl">
+      <HintPath>libs\System.Threading.AccessControl.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="System.Buffers">
+      <HintPath>libs\System.Buffers.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="System.Numerics.Vectors">
+      <HintPath>libs\System.Numerics.Vectors.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="System.Runtime.CompilerServices.Unsafe">
+      <HintPath>libs\System.Runtime.CompilerServices.Unsafe.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="System.Security.AccessControl">
+      <HintPath>libs\System.Security.AccessControl.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="System.Security.Principal.Windows">
+      <HintPath>libs\System.Security.Principal.Windows.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="System.CodeDom">
+      <HintPath>libs\System.CodeDom.dll</HintPath>
+      <Private>true</Private>
     </Reference>
     <Reference Include="System" />
     <Reference Include="System.Data" />
@@ -232,4 +293,13 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
+  <Target Name="CopyLhmDependencies" AfterTargets="Build">
+    <ItemGroup>
+      <LhmCommonLibs Include="$(ProjectDir)libs\*.dll" />
+      <LhmArchLibs Include="$(ProjectDir)libs\x64\LibreHardwareMonitorLib.dll" Condition="'$(Platform)'=='x64'" />
+      <LhmArchLibs Include="$(ProjectDir)libs\x86\LibreHardwareMonitorLib.dll" Condition="'$(Platform)'=='Win32'" />
+      <LhmArchLibs Include="$(ProjectDir)libs\arm64\LibreHardwareMonitorLib.dll" Condition="'$(Platform)'=='ARM64EC'" />
+    </ItemGroup>
+    <Copy SourceFiles="@(LhmCommonLibs);@(LhmArchLibs)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

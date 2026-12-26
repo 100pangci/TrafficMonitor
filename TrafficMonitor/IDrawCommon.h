@@ -19,6 +19,8 @@ public:
     virtual void DrawWindowText(CRect rect, LPCTSTR lpszString, COLORREF color, Alignment align = Alignment::LEFT, bool draw_back_ground = false, bool multi_line = false, BYTE alpha = 255) = 0;
     // 设置绘图剪辑区域
     virtual void SetDrawRect(CRect rect) = 0;
+    // 恢复默认的绘图剪辑区域
+    virtual void ResetDrawRect() = 0;
     // 用纯色填充矩形
     virtual void FillRect(CRect rect, COLORREF color, BYTE alpha = 255) = 0;
     // 绘制矩形边框。如果dot_line为true，则为虚线。radius大于0时为圆角矩形
@@ -30,6 +32,7 @@ public:
     virtual void SetTextColor(const COLORREF color, BYTE alpha = 255) = 0;
     // 绘制一个位图
     virtual void DrawBitmap(HBITMAP hbitmap, CPoint start_point, CSize size, StretchMode stretch_mode = StretchMode::STRETCH, BYTE alpha = 255) = 0;
+    virtual void DrawBitmapRegion(HBITMAP hbitmap, CRect src_rect, CRect dest_rect, StretchMode stretch_mode = StretchMode::STRETCH, BYTE alpha = 255) = 0;
     virtual void DrawIcon(HICON hIcon, CPoint start_point, CSize size) = 0;
     virtual ~IDrawCommon() = default;
 
@@ -45,6 +48,7 @@ public:
     virtual void FillRect(int x, int y, int w, int h, unsigned long color, unsigned char alpha) override;
     virtual void DrawRectOutLine(int x, int y, int w, int h, unsigned long color, int width, bool dot_line, unsigned char alpha, int radius) override;
     virtual void DrawBitmap(void* hbitmap, int x, int y, int w, int h, StretchMode stretch_mode, unsigned char alpha) override;
+    virtual void DrawBitmap(void* hbitmap, int src_x, int src_y, int src_w, int src_h, int dest_x, int dest_y, int dest_w, int dest_h, StretchMode stretch_mode = StretchMode::STRETCH, unsigned char alpha = 255) override;
     virtual void DrawIcon(void* hIcon, int x, int y, int w, int h) override;
     virtual void DrawLine(int x1, int y1, int x2, int y2, unsigned long color, int width = 1, bool dot_line = false, unsigned char alpha = 255) override;
     virtual void* GetHDC() override;

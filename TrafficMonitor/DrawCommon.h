@@ -26,12 +26,14 @@ public:
     void DrawWindowText(CRect rect, LPCTSTR lpszString, COLORREF color, Alignment align = Alignment::LEFT, bool draw_back_ground = false, bool multi_line = false, BYTE alpha = 255) override; //在指定的矩形区域内绘制文本
 
     void SetDrawRect(CRect rect) override;		//设置绘图剪辑区域
+    void ResetDrawRect() override;		//恢复默认绘图剪辑区域
     static void SetDrawRect(CDC* pDC, CRect rect);
 
     //绘制一个位图
     void DrawBitmap(CBitmap& bitmap, CPoint start_point, CSize size, StretchMode stretch_mode = StretchMode::STRETCH);
     void DrawBitmap(UINT bitmap_id, CPoint start_point, CSize size, StretchMode stretch_mode = StretchMode::STRETCH);
     void DrawBitmap(HBITMAP hbitmap, CPoint start_point, CSize size, StretchMode stretch_mode = StretchMode::STRETCH, BYTE alpha = 255) override;
+    void DrawBitmapRegion(HBITMAP hbitmap, CRect src_rect, CRect dest_rect, StretchMode stretch_mode = StretchMode::STRETCH, BYTE alpha = 255) override;
 
     void DrawIcon(HICON hIcon, CPoint start_point, CSize size) override;
 

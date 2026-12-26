@@ -18,6 +18,8 @@
 #include "WineTaskbarDlg.h"
 #include "TaskbarHelper.h"
 #include "SkinManager.h"
+#include <psapi.h>
+#pragma comment(lib, "psapi.lib")
 
 #ifdef _DEBUG
 #define new DEBUG_NEW
@@ -224,6 +226,9 @@ CString CTrafficMonitorDlg::GetMouseTipsInfo()
         temp.Format(_T("\r\n%s: %d %%"), CCommon::LoadText(IDS_HDD_USAGE), theApp.m_hdd_usage);
         tip_info += temp;
 }
+
+    temp.Format(_T("\r\n%s: %s"), CCommon::LoadText(IDS_SYSTEM_UPTIME), CCommon::GetSystemUpTimeString().GetString());
+    tip_info += temp;
 
     //添加插件项目的鼠标提示
     tip_info += theApp.GetPlauginTooltipInfo().c_str();
@@ -1160,6 +1165,8 @@ BOOL CTrafficMonitorDlg::OnInitDialog()
     //初始化皮肤
     CSkinManager::Instance().Init();
     m_skin_selected = CSkinManager::Instance().FindSkinIndex(theApp.m_cfg_data.m_skin_name);
+    //保存当前实际使用的皮肤名称，避免默认皮肤名称为空时把字体等设置保存到无效的配置段中
+    theApp.m_cfg_data.m_skin_name = CSkinManager::Instance().GetSkinName(m_skin_selected);
 
     //根据当前选择的皮肤获取布局数据
     if (LoadSkinLayout())
@@ -1609,6 +1616,12 @@ void CTrafficMonitorDlg::DoMonitorAcquisition()
     theApp.m_used_memory = static_cast<int>((statex.ullTotalPhys - statex.ullAvailPhys) / 1024);
     theApp.m_total_memory = static_cast<int>(statex.ullTotalPhys / 1024);
 
+    PERFORMANCE_INFORMATION performance{};
+    if (GetPerformanceInfo(&performance, sizeof(performance)))
+        theApp.m_committed_memory_bytes = static_cast<long long>(performance.CommitTotal) * performance.PageSize;
+    else
+        theApp.m_committed_memory_bytes = -1;
+
 #ifndef WITHOUT_TEMPERATURE
     // 采样失败或等待重试时，将本轮传感器读数标为不可用。
     float cpu_temperature = -1;
@@ -1989,12 +2002,11 @@ void CTrafficMonitorDlg::OnTimer(UINT_PTR nIDEvent)
                 theApp.SaveConfig();
                 restart_taskbar_dlg = true;
             }
-            bool is_taskbar_transparent{ theApp.m_taskbar_data.IsTaskbarTransparent()};
-            if (!is_taskbar_transparent)
-            {
-                theApp.m_taskbar_data.SetTaskabrTransparent(false);
-                restart_taskbar_dlg = true;
-            }
+            //透明状态需要在主题切换后规范化为当前主题对应的表示方式，避免透明选项被误判为非透明
+            bool is_taskbar_transparent{ theApp.m_taskbar_data.IsTaskbarTransparent() };
+            theApp.m_taskbar_data.SetTaskabrTransparent(is_taskbar_transparent);
+            theApp.SaveConfig();
+            restart_taskbar_dlg = true;
             if (restart_taskbar_dlg && IsTaskbarWndValid())
             {
                 m_tBarDlg->ApplyWindowTransparentColor();
