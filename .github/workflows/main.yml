@@ -1,109 +1,226 @@
 name: Release CI
+
 on:
   push:
-    tags: ['v*']
+    tags:
+      - 'V*'
+      - 'v*'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-
-  x64_build:
+  build:
+    name: Build ${{ matrix.edition }} ${{ matrix.arch }}
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            platform: x64
+            edition: Standard
+            solution: TrafficMonitor.sln
+            configuration: Release
+            output_dir: Bin/x64/Release
+            dll_dir: Bin/x64/Release
+            asset_arch: x64
+            edition_suffix: ''
+            artifact_name: package_standard_x64
+          - arch: x86
+            platform: x86
+            edition: Standard
+            solution: TrafficMonitor.sln
+            configuration: Release
+            output_dir: Bin/Release
+            dll_dir: Bin/Release
+            asset_arch: x86
+            edition_suffix: ''
+            artifact_name: package_standard_x86
+          - arch: ARM64EC
+            platform: ARM64EC
+            edition: Standard
+            solution: TrafficMonitor.sln
+            configuration: Release
+            output_dir: Bin/ARM64EC/Release
+            dll_dir: Bin/x64/Release
+            asset_arch: arm64ec
+            edition_suffix: ''
+            artifact_name: package_standard_arm64ec
+          - arch: x64
+            platform: x64
+            edition: Lite
+            solution: TrafficMonitor_Lite.sln
+            configuration: Release (lite)
+            output_dir: Bin/x64/Release (lite)
+            dll_dir: ''
+            asset_arch: x64
+            edition_suffix: _Lite
+            artifact_name: package_lite_x64
+          - arch: x86
+            platform: x86
+            edition: Lite
+            solution: TrafficMonitor_Lite.sln
+            configuration: Release (lite)
+            output_dir: Bin/Release (lite)
+            dll_dir: ''
+            asset_arch: x86
+            edition_suffix: _Lite
+            artifact_name: package_lite_x86
+          - arch: ARM64EC
+            platform: ARM64EC
+            edition: Lite
+            solution: TrafficMonitor_Lite.sln
+            configuration: Release (lite)
+            output_dir: Bin/ARM64EC/Release (lite)
+            dll_dir: ''
+            asset_arch: arm64ec
+            edition_suffix: _Lite
+            artifact_name: package_lite_arm64ec
 
     steps:
-    - uses: actions/checkout@v3
-      
-    - name: Add msbuild to PATH
-      uses: microsoft/setup-msbuild@v2
-      
-    - name: Run msbuild
-      run: msbuild TrafficMonitor_Lite.sln -p:configuration="Release (lite)" -p:platform=x64 -p:platformToolset=v143
-      
-    - name: Get current time
-      uses: josStorer/get-current-time@v2.0.2
-      id: current-time
-      with:
-        format: YYYYMMDD_HHmmss
-        utcOffset: "+08:00"
-      
-    - name : Upload artifact
-      uses: actions/upload-artifact@v4
-      with:
-        name: x64_${{ steps.current-time.outputs.formattedTime }}_TrafficMonitor
-        path: |
-          Bin/x64/Release (lite)/TrafficMonitor.exe
-          Bin/x64/Release (lite)/*.dll
+      - name: Checkout
+        uses: actions/checkout@v4
 
-    - name : Upload pdb files
-      uses: actions/upload-artifact@v4
-      with:
-        name: x64_${{ steps.current-time.outputs.formattedTime }}_pdb
-        path: Bin/x64/Release (lite)/*.pdb
+      - name: Add MSBuild to PATH
+        uses: microsoft/setup-msbuild@v2
 
-  x86_build:
+      - name: Build
+        shell: pwsh
+        run: |
+          msbuild "${{ matrix.solution }}" "-p:Configuration=${{ matrix.configuration }}" "-p:Platform=${{ matrix.platform }}" "-p:PlatformToolset=v143" -m
+
+      - name: Read project version
+        id: version
+        shell: pwsh
+        run: |
+          $match = Select-String -Path "TrafficMonitor/stdafx.h" -Pattern '#define\s+VERSION\s+L"([^"]+)"'
+          if (-not $match) {
+            throw "Unable to find VERSION in TrafficMonitor/stdafx.h"
+          }
+          $version = $match.Matches[0].Groups[1].Value
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Package release files
+        id: package
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          OUTPUT_DIR: ${{ matrix.output_dir }}
+          DLL_DIR: ${{ matrix.dll_dir }}
+          ASSET_ARCH: ${{ matrix.asset_arch }}
+          EDITION_SUFFIX: ${{ matrix.edition_suffix }}
+        run: |
+          $assetName = "TrafficMonitor_V${env:VERSION}_${env:ASSET_ARCH}${env:EDITION_SUFFIX}.zip"
+          $stageRoot = Join-Path $env:RUNNER_TEMP "package"
+          if (Test-Path $stageRoot) {
+            Remove-Item $stageRoot -Recurse -Force
+          }
+          $appDir = Join-Path $stageRoot "TrafficMonitor"
+          New-Item -ItemType Directory -Path $appDir -Force | Out-Null
+
+          Copy-Item (Join-Path $env:OUTPUT_DIR "TrafficMonitor.exe") $appDir -Force
+          Get-ChildItem $env:OUTPUT_DIR -Filter "*.dll" -File -ErrorAction SilentlyContinue | ForEach-Object {
+            Copy-Item $_.FullName $appDir -Force
+          }
+          if ($env:DLL_DIR -and $env:DLL_DIR -ne $env:OUTPUT_DIR) {
+            Get-ChildItem $env:DLL_DIR -Filter "*.dll" -File | ForEach-Object {
+              Copy-Item $_.FullName $appDir -Force
+            }
+          }
+          Copy-Item "TrafficMonitor/language" (Join-Path $appDir "language") -Recurse -Force
+          Copy-Item "TrafficMonitor/skins" (Join-Path $appDir "skins") -Recurse -Force
+          Copy-Item ".github/release-assets/*" $appDir -Recurse -Force
+
+          New-Item -ItemType Directory -Path "release" -Force | Out-Null
+          $zipPath = Join-Path "release" $assetName
+          Compress-Archive -Path $appDir -DestinationPath $zipPath -Force -CompressionLevel Optimal
+
+          "zip_path=$zipPath" >> $env:GITHUB_OUTPUT
+          "zip_name=$assetName" >> $env:GITHUB_OUTPUT
+
+      - name: Upload package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: release/*.zip
+          if-no-files-found: error
+
+      - name: Upload PDB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pdb_${{ matrix.artifact_name }}
+          path: ${{ matrix.output_dir }}/*.pdb
+          if-no-files-found: ignore
+
+  release:
+    name: Create GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
     runs-on: windows-latest
-
+    permissions:
+      contents: write
     steps:
-    - uses: actions/checkout@v3
-      
-    - name: Add msbuild to PATH
-      uses: microsoft/setup-msbuild@v2
-      
-    - name: Run msbuild
-      run: msbuild TrafficMonitor_Lite.sln -p:configuration="Release (lite)" -p:platform=x86 -p:platformToolset=v143
-      
-    - name: Get current time
-      uses: josStorer/get-current-time@v2.0.2
-      id: current-time
-      with:
-        format: YYYYMMDD_HHmmss
-        utcOffset: "+08:00"
-      
-    - name : Upload artifact
-      uses: actions/upload-artifact@v4
-      with:
-        name: x86_${{ steps.current-time.outputs.formattedTime }}_TrafficMonitor
-        path: |
-          Bin/Release (lite)/TrafficMonitor.exe
-          Bin/Release (lite)/*.dll
-      
-    - name : Upload pdb files
-      uses: actions/upload-artifact@v4
-      with:
-        name: x86_${{ steps.current-time.outputs.formattedTime }}_pdb
-        path: Bin/Release (lite)/*.pdb
+      - name: Checkout
+        uses: actions/checkout@v4
 
-  arm64ec_build:
-    runs-on: windows-latest
+      - name: Download packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: package_*
+          path: release
+          merge-multiple: true
 
-    steps:
-    - uses: actions/checkout@v3
-      
-    - name: Add msbuild to PATH
-      uses: microsoft/setup-msbuild@v2
-      
-    - name: Run msbuild
-      run: msbuild TrafficMonitor_Lite.sln -p:configuration="Release (lite)" -p:platform=ARM64EC -p:platformToolset=v143
-      
-    - name: Get current time
-      uses: josStorer/get-current-time@v2.0.2
-      id: current-time
-      with:
-        format: YYYYMMDD_HHmmss
-        utcOffset: "+08:00"
+      - name: Generate release notes
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $version = $tag -replace '^[Vv]', ''
 
-    # - name: Move dll file path 
-    #   run: mv Bin/x64/Release/*.dll  Bin/ARM64EC/Release/
+          $headerMatch = Select-String -Path "TrafficMonitor/stdafx.h" -Pattern '#define\s+VERSION\s+L"([^"]+)"'
+          if (-not $headerMatch) {
+            throw "Unable to find VERSION in TrafficMonitor/stdafx.h"
+          }
+          $headerVersion = $headerMatch.Matches[0].Groups[1].Value
+          if ($headerVersion -ne $version) {
+            throw "Tag $tag does not match project version $headerVersion"
+          }
 
-    - name : Upload artifact
-      uses: actions/upload-artifact@v4
-      with:
-        name: arm64EC_${{ steps.current-time.outputs.formattedTime }}_TrafficMonitor
-        path: |
-          Bin/ARM64EC/Release (lite)/TrafficMonitor.exe
-          Bin/ARM64EC/Release (lite)/*.dll
+          function Get-VersionSection([string]$path, [string]$version) {
+            $text = Get-Content $path -Raw -Encoding UTF8
+            $pattern = "(?ms)^## V" + [regex]::Escape($version) + "[^\r\n]*\r?\n.*?(?=^## V|\z)"
+            $match = [regex]::Match($text, $pattern)
+            if ($match.Success) {
+              return $match.Value.Trim()
+            }
+            return ""
+          }
 
-    - name : Upload pdb files
-      uses: actions/upload-artifact@v4
-      with:
-        name: arm64EC_${{ steps.current-time.outputs.formattedTime }}_pdb
-        path: Bin/ARM64EC/Release (lite)/*.pdb
+          $zh = Get-VersionSection "UpdateLog/update_log.md" $version
+          $tw = Get-VersionSection "UpdateLog/update_log_zh-tw.md" $version
+          $en = Get-VersionSection "UpdateLog/update_log_en-us.md" $version
+          if ([string]::IsNullOrWhiteSpace($zh) -or [string]::IsNullOrWhiteSpace($en)) {
+            throw "Unable to generate release notes for V$version"
+          }
+          $notes = $zh + "`n`n---`n`n" + $en
+          Set-Content -Path "release-notes.md" -Value $notes -Encoding UTF8
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          $files = @(Get-ChildItem "release" -Filter "*.zip" -File | ForEach-Object { $_.FullName })
+          if ($files.Count -eq 0) {
+            throw "No release packages found"
+          }
+
+          gh release view $env:TAG --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:TAG --repo $env:GITHUB_REPOSITORY --clobber $files
+            gh release edit $env:TAG --repo $env:GITHUB_REPOSITORY --title $env:TAG --notes-file "release-notes.md"
+          } else {
+            gh release create $env:TAG --repo $env:GITHUB_REPOSITORY --title $env:TAG --notes-file "release-notes.md" --verify-tag $files
+          }

@@ -1,6 +1,51 @@
 **[简体中文](./update_log.md) | [繁體中文](./update_log_zh-tw.md) | English**
 
 # TrafficMonitor Update log
+## V1.87 (2026/12/26)
+
+**New Features**
+
+- Added the "Committed Memory" display option for both the main window and taskbar window. #2433
+- Added the "System Uptime" taskbar item and system uptime information in tooltips. #2329
+- Added Dutch, Thai, and Indonesian language support. #2383 #2430 #2419
+- Updated the plugin interface to v9 and added an `IPluginDrawer` bitmap region drawing overload so plugins can draw part of a bitmap. #2439
+
+**Bug Fixes**
+
+- Upgraded LibreHardwareMonitorLib and its dependencies to 0.9.6, removed the WinRing0 driver dependency, and added PawnIO driver support to resolve security software false positives and improve sensor compatibility with new hardware. #2164 #2343 #2331 #2298 #2320 #2266 #2247 #2352 #2360 #2308 #2378 #2375 #2291 #2461 #2222 #1985
+- Fixed repeated hardware monitoring error dialogs after sampling failures. Failures are now logged and retried after resetting the hardware monitor in 10 seconds while other monitoring continues. #2444
+- Fixed hardware readings being published before sampling finished; readings are now published together after each sample completes.
+- Fixed a 0xC0000374 heap corruption crash caused by a GetIfTable buffer-size mismatch when the network adapter count changes, and added null-pointer and bounds checks. #995 #2417
+- Fixed heap corruption caused by concurrent cross-thread access to IniConnection and a dangling reference in the connection details dialog. #995 #2417
+- Fixed settings loss or partial writes when saving INI files during forced exits or power loss by saving to a temporary file and replacing the original atomically. #2300 #2476
+- Fixed the application potentially blocking Windows shutdown/sign-out or failing to save data; data is now saved during WM_ENDSESSION. #2464
+- Fixed incremental history traffic saves dropping the latest record from the previous day, and added atomic writes and wide-character path support. #2425 #2269 #2238 #2225 #2083
+- Fixed the taskbar window not appearing on vertical Windows 11 taskbars, and its position not updating after display settings changes or tray window recreation. #2463 #2475
+- Fixed an issue where an empty Windows 11 taskbar rectangle could still trigger taskbar window position adjustments.
+- Fixed taskbar text being clipped vertically when using a larger font. #2415 #2473
+- Fixed the taskbar "Show Dashed Box" option depending on graph toggles and taskbar item dashed boxes not rendering correctly. #2466 #2470
+- Fixed inaccurate taskbar plugin text width measurement in Direct2D mode that caused clipped text. #2440 #2469
+- Fixed black screens or crashes when resizing the taskbar window in Direct2D + DirectComposition mode. #2432 #2468
+- Fixed the taskbar window disappearing when only stale plugin display item IDs were enabled. #2391 #2471
+- Fixed tooltip text exceeding MFC's 1024-character limit and causing an exception. #2413 #2472
+- Fixed total traffic values at or above 1000 MB being truncated in the taskbar. #2446 #2393 #2448
+- Fixed insufficient width estimates for taskbar memory usage and CPU frequency items that caused values to be clipped. #2220 #2169 #2474
+- Fixed upload/download labels not swapping along with their values when "Swap upload and download positions" was enabled. #2283 #2412
+- Fixed font, text color, and other skin settings being saved to the wrong configuration section with the default skin and lost after restarting. #2285
+- Fixed the transparent background option being treated as opaque and automatically disabled when switching between dark and light themes. #2384 #2126 #2010
+- Fixed clipping regions set by plugins with SetDrawRect leaking into subsequent taskbar items. #2439
+- Fixed crashes in Direct2D mode when some plugins passed an empty rectangle. #2401
+- Fixed a buffer copy out-of-bounds risk in the crash reporting module and missing null-pointer and write-protection checks in the text drawing manager. #2390 #2414
+- Fixed the auto-start scheduled task having too low a priority and being deprioritized under high load. #1956 #2345
+- Fixed overly long Portuguese UI strings causing overlapping controls and clipped text in settings dialogs. #2281
+- Fixed compilation errors in DrawCommonHelper under Chinese code pages and unified the encoding and line endings of newly added language files.
+- Fixed typos in English documentation. #2457
+
+**Performance Improvements**
+
+- When a single network connection is selected, only that connection's statistics are read, avoiding high USB network adapter load from polling hidden interfaces. #2467
+- Avoided redrawing the taskbar window at 10 fps when no graph or plugin items are displayed; it is now redrawn when data updates, reducing CPU usage and power consumption. #2310 #2354 #2046
+
 ## V1.86(2026/03/29)
 
 **New Features**
