@@ -6,6 +6,7 @@
 #include "D2D1Support.h"
 #include "TrafficMonitor.h"
 #include "DrawCommon.h"
+#include "DrawCommonHelper.h"
 #include "WIC.h"
 
 #undef min

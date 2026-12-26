@@ -229,8 +229,17 @@ void CDrawCommonEx::DrawBitmapRegion(HBITMAP hbitmap, CRect src_rect, CRect dest
     m_pGraphics->SetInterpolationMode(Gdiplus::InterpolationMode::InterpolationModeHighQuality);
     if (stretch_mode == StretchMode::FILL)
         m_pGraphics->SetClip(CGdiPlusHelper::CRectToGdiplusRect(dest_rect));
-    m_pGraphics->DrawImage(&bm, INT(dest_point.x), INT(dest_point.y), INT(dest_size.cx), INT(dest_size.cy),
-        clipped_src.left, clipped_src.top, clipped_src.Width(), clipped_src.Height(), Gdiplus::UnitPixel);
+    Gdiplus::RectF dest_rect_f(
+        static_cast<Gdiplus::REAL>(dest_point.x),
+        static_cast<Gdiplus::REAL>(dest_point.y),
+        static_cast<Gdiplus::REAL>(dest_size.cx),
+        static_cast<Gdiplus::REAL>(dest_size.cy));
+    m_pGraphics->DrawImage(&bm, dest_rect_f,
+        static_cast<Gdiplus::REAL>(clipped_src.left),
+        static_cast<Gdiplus::REAL>(clipped_src.top),
+        static_cast<Gdiplus::REAL>(clipped_src.Width()),
+        static_cast<Gdiplus::REAL>(clipped_src.Height()),
+        Gdiplus::UnitPixel);
     if (stretch_mode == StretchMode::FILL)
         m_pGraphics->ResetClip();
 }
