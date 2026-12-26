@@ -8,6 +8,7 @@
 #include "NetworkInfoDlg.h"
 #include "TrafficSampler.h"
 #include "PdhHardwareQuery/GpuMemory.h"
+#include "PdhHardwareQuery/GpuRecovery.h"
 #include "PingHelper.h"
 #include "PingMonitor.h"
 #include <atomic>
@@ -77,6 +78,8 @@ protected:
     CPdhCpuFreq m_cpu_freq_helper;
     CPdhGPUUsage m_gpu_usage_helper;
     CGpuMemory m_gpu_memory;
+    GpuRecovery::Sampler m_gpu_sampler;
+    std::atomic<bool> m_display_changed{ false }, m_devices_changed{ false };
     CCriticalSection m_vram_lock;
     GpuSelection::Reading m_pending_vram;
     CPdhDiskUsage m_disk_usage_helper;
@@ -141,7 +144,8 @@ protected:
 
 #ifndef WITHOUT_TEMPERATURE
     ULONGLONG m_next_hardware_sample{};
-    bool TrySampleHardware();
+    GpuRecovery::Sensors m_gpu_sensors;
+    bool TrySampleHardware(bool refreshGpu, bool pauseGpu);
 #endif
     void DoMonitorAcquisition();    //获取一次监控信息
     static UINT MonitorThreadCallback(LPVOID dwUser);   //获取监控信息的线程函数
@@ -280,6 +284,7 @@ protected:
     afx_msg LRESULT OnDpichanged(WPARAM wParam, LPARAM lParam);
     afx_msg LRESULT OnTaskbarWndClosed(WPARAM wParam, LPARAM lParam);
     afx_msg LRESULT OnMonitorInfoUpdated(WPARAM wParam, LPARAM lParam);
+    afx_msg BOOL OnDeviceChange(UINT event, DWORD_PTR data);
     afx_msg LRESULT OnDisplaychange(WPARAM wParam, LPARAM lParam);
     afx_msg LRESULT OnReopenTaksbarWnd(WPARAM wParam, LPARAM lParam);
 public:

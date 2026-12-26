@@ -19,6 +19,7 @@
 #include "TaskbarHelper.h"
 #include "SkinManager.h"
 #include <psapi.h>
+#include <dbt.h>
 #pragma comment(lib, "psapi.lib")
 
 #ifdef _DEBUG
@@ -125,6 +126,7 @@ BEGIN_MESSAGE_MAP(CTrafficMonitorDlg, CDialog)
     ON_MESSAGE(WM_DPICHANGED, &CTrafficMonitorDlg::OnDpichanged)
     ON_MESSAGE(WM_TASKBAR_WND_CLOSED, &CTrafficMonitorDlg::OnTaskbarWndClosed)
     ON_MESSAGE(WM_MONITOR_INFO_UPDATED, &CTrafficMonitorDlg::OnMonitorInfoUpdated)
+    ON_WM_DEVICECHANGE()
     ON_MESSAGE(WM_DISPLAYCHANGE, &CTrafficMonitorDlg::OnDisplaychange)
     ON_WM_EXITSIZEMOVE()
     ON_COMMAND(ID_PLUGIN_MANAGE, &CTrafficMonitorDlg::OnPluginManage)
@@ -1300,10 +1302,19 @@ static int GetMonitorTimerCount(int second)
 
 
 #ifndef WITHOUT_TEMPERATURE
-static DWORD ReadHardwareSample(OpenHardwareMonitorApi::IOpenHardwareMonitor& monitor, bool reset, bool& success)
+static DWORD ReadHardwareSample(OpenHardwareMonitorApi::IOpenHardwareMonitor& monitor, bool reset,
+                                bool refreshGpu, bool enableGpu, bool& success)
 {
     __try
     {
+        // Re-enumerate only the GPU group on a driver change. Keep the
+        // transition inside the same exception boundary as the sample.
+        if (refreshGpu)
+        {
+            monitor.SetGpuEnable(false);
+            if (enableGpu)
+                monitor.SetGpuEnable(true);
+        }
         success = monitor.GetHardwareInfo(reset);
         return ERROR_SUCCESS;
     }
@@ -1313,7 +1324,7 @@ static DWORD ReadHardwareSample(OpenHardwareMonitorApi::IOpenHardwareMonitor& mo
     }
 }
 
-bool CTrafficMonitorDlg::TrySampleHardware()
+bool CTrafficMonitorDlg::TrySampleHardware(bool refreshGpu, bool pauseGpu)
 {
     if (GetTickCount64() < m_next_hardware_sample)
         return false;
@@ -1321,9 +1332,13 @@ bool CTrafficMonitorDlg::TrySampleHardware()
     const bool recovering = m_next_hardware_sample != 0;
     constexpr ULONGLONG hardware_retry_delay_ms = 10000;
     bool success = false;
-    const DWORD exception = ReadHardwareSample(*theApp.m_pMonitor, recovering, success);
+    const bool enableGpu = !pauseGpu && theApp.m_general_data.IsHardwareEnable(HI_GPU);
+    const bool reconfigure = recovering || pauseGpu != theApp.m_gpu_sensors_paused ||
+        (enableGpu && (refreshGpu || m_gpu_sensors.Due(GetTickCount64())));
+    const DWORD exception = ReadHardwareSample(*theApp.m_pMonitor, recovering, reconfigure, enableGpu, success);
     if (success)
     {
+        theApp.m_gpu_sensors_paused = pauseGpu;
         m_next_hardware_sample = 0;
         if (recovering)
             CCommon::WriteLog("Hardware monitoring recovered", theApp.m_log_path.c_str());
@@ -1473,7 +1488,6 @@ void CTrafficMonitorDlg::DoMonitorAcquisition()
 #endif
 
     bool cpu_freq_acquired = false;
-    int gpu_usage = -1;
     int hdd_usage = -1;
     float cpu_freq = theApp.m_cpu_freq;
     m_get_disk_usage_by_pdh = false;
@@ -1488,31 +1502,14 @@ void CTrafficMonitorDlg::DoMonitorAcquisition()
         cpu_freq_acquired = true;
     //}
 
-    // On battery, release the hardware library's GPU group but keep Windows utilization.
-    bool gpu_sensors_paused = false;
-#ifndef WITHOUT_TEMPERATURE
-    {
-        CSingleLock sync(&theApp.m_minitor_lib_critical, TRUE);
-        gpu_sensors_paused = theApp.PauseGpuSensors();
-        if (theApp.m_pMonitor && gpu_sensors_paused != theApp.m_gpu_sensors_paused)
-        {
-            theApp.m_pMonitor->SetGpuEnable(theApp.m_general_data.IsHardwareEnable(HI_GPU) && !gpu_sensors_paused);
-            theApp.m_gpu_sensors_paused = gpu_sensors_paused;
-        }
-    }
-#endif
     std::wstring gpu_preference;
     {
         CSingleLock sync(&theApp.m_minitor_lib_critical, TRUE);
         gpu_preference = theApp.m_general_data.gpu_adapter;
     }
-    auto vram = m_gpu_memory.Sample(gpu_preference);
-    const auto* adapter = m_gpu_memory.Selected();
-    if (!gpu_preference.empty() || lite_version || gpu_sensors_paused || !theApp.m_general_data.IsHardwareEnable(HI_GPU))
-    {
-        if (adapter || gpu_preference.empty())
-            m_gpu_usage_helper.GetGpuUsage(gpu_usage, adapter ? &adapter->luid : nullptr);
-    }
+    auto gpu = m_gpu_sampler.Poll(GetTickCount64(), m_display_changed.exchange(false),
+        m_devices_changed.exchange(false), gpu_preference, m_gpu_memory, m_gpu_usage_helper);
+    float sensor_usage = -1;
 
     //获取硬盘利用率
     if (lite_version /*|| is_arm64ec*/ || !theApp.m_general_data.IsHardwareEnable(HI_HDD))
@@ -1567,13 +1564,16 @@ void CTrafficMonitorDlg::DoMonitorAcquisition()
         cpu_freq = -1;
 
     if (CSingleLock sync(&theApp.m_minitor_lib_critical);
-        IsTemperatureNeeded() && sync.Lock() && theApp.m_pMonitor != nullptr && TrySampleHardware())
+        sync.Lock() && IsTemperatureNeeded() && theApp.m_pMonitor != nullptr &&
+        TrySampleHardware(gpu.refreshSensors, theApp.PauseGpuSensors()))
     {
-        if (!gpu_sensors_paused)
+        if (!theApp.m_gpu_sensors_paused && theApp.m_general_data.IsHardwareEnable(HI_GPU))
+        {
             gpu_temperature = theApp.m_pMonitor->GpuTemperature();
+            sensor_usage = theApp.m_pMonitor->GpuUsage();
+            m_gpu_sensors.Observe(sensor_usage, gpu_temperature);
+        }
         main_board_temperature = theApp.m_pMonitor->MainboardTemperature();
-        if (gpu_preference.empty() && !gpu_sensors_paused && theApp.m_general_data.IsHardwareEnable(HI_GPU))
-            gpu_usage = theApp.m_pMonitor->GpuUsage();
         if (!cpu_freq_acquired)
             cpu_freq = theApp.m_pMonitor->CpuFreq();
         //获取CPU温度
@@ -1630,11 +1630,11 @@ void CTrafficMonitorDlg::DoMonitorAcquisition()
     theApp.m_main_board_temperature = main_board_temperature;
 #endif
     theApp.m_cpu_freq = cpu_freq;
+    theApp.m_gpu_usage = gpu.Usage(sensor_usage);
     {
         CSingleLock sync(&m_vram_lock, TRUE);
-        m_pending_vram = std::move(vram);
+        m_pending_vram = std::move(gpu.memory);
     }
-    theApp.m_gpu_usage = gpu_usage;
     theApp.m_hdd_usage = hdd_usage;
 
     //通知插件获取数据，以及向插件传递监控数据
@@ -3056,8 +3056,16 @@ afx_msg LRESULT CTrafficMonitorDlg::OnMonitorInfoUpdated(WPARAM wParam, LPARAM l
 }
 
 
+BOOL CTrafficMonitorDlg::OnDeviceChange(UINT event, DWORD_PTR data)
+{
+    if (event == DBT_DEVNODES_CHANGED || event == DBT_DEVICEARRIVAL || event == DBT_DEVICEREMOVECOMPLETE)
+        m_devices_changed = true;
+    return CDialog::OnDeviceChange(event, data);
+}
+
 LRESULT CTrafficMonitorDlg::OnDisplaychange(WPARAM wParam, LPARAM lParam)
 {
+    m_display_changed = true;
     GetScreenSize();
     CheckWindowPos(true);
     //显示器配置发生变化后（比如分辨率改变或者显示器断开重连），任务栏窗口可能会被系统重建，
@@ -3246,6 +3254,7 @@ UINT CTrafficMonitorDlg::OnPowerBroadcast(UINT nPowerEvent, LPARAM nEventData)
         m_resume_attempts = 0;
         if (nPowerEvent != PBT_APMSUSPEND)
         {
+            m_display_changed = true;
             if (SetTimer(INIT_CONNECT_TIMER, 1000, nullptr))
                 m_resume_attempts = 20;
             m_monitor_data_required = true;

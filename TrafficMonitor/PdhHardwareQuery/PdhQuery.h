@@ -7,8 +7,10 @@ class CPdhQuery
 public:
     CPdhQuery(LPCTSTR _fullCounterPath);
     virtual ~CPdhQuery();
+    void Reopen();
 
 protected:
+    void Close();
     bool Initialize();
     bool QueryValue(double& value);
     struct CounterValueItem

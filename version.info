@@ -1,4 +1,4 @@
-<version>1.89</version>
-<link>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89/TrafficMonitor_V1.89_x86_Lite.zip</link>
-<link_x64>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89/TrafficMonitor_V1.89_x64_Lite.zip</link_x64>
-<contents>- 标准版和 Lite 版新增显存用量、总量和占用率。在常规设置中自动或手动选择显卡。用量和容量按同一适配器匹配，手选显卡离线时保留选择。手动选择也用于 GPU 利用率，温度沿用原硬件监控来源。\n- 任务栏支持为每个项目单独设置图表颜色，深浅色预设分别保存。开启 Ping 后可在任务栏查看最近 60 次探测的延迟曲线和丢包率。\n- 修复 PNG 皮肤重绘的位图释放顺序、插件初始化时获取任务栏句柄的空指针问题、D3D10 绘制等待条件和设置子页面 DPI 不一致。\n- 历史流量改用完整快照原子保存。读取失败或记录不完整时保留原文件和备份，本次运行只读并尝试从备份恢复显示。</contents>
+<version>1.89.1</version>
+<link>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89.1/TrafficMonitor_V1.89.1_x86_Lite.zip</link>
+<link_x64>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89.1/TrafficMonitor_V1.89.1_x64_Lite.zip</link_x64>
+<contents>- 修复更新或重载显卡驱动后 GPU 利用率和显存监控可能中断的问题。标准版和 Lite 版都会重新识别显卡并自动重试，手动选择的显卡重新上线后会恢复监控，无需重启 TrafficMonitor。\n- GPU 利用率优先使用所选显卡的 Windows 性能计数器。标准版在自动选择模式下可回退到硬件传感器，传感器读数缺失时不再误报为 0%。</contents>

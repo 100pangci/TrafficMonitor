@@ -9,9 +9,23 @@ CPdhQuery::CPdhQuery(LPCTSTR _fullCounterPath)
 
 CPdhQuery::~CPdhQuery()
 {
+    Close();
+}
+
+void CPdhQuery::Reopen()
+{
+    Close();
+    Initialize();
+}
+
+void CPdhQuery::Close()
+{
     //πÿ±’≤È—Ø
     if (query)
         PdhCloseQuery(query);
+    query = nullptr;
+    counter = nullptr;
+    isInitialized = false;
 }
 
 bool CPdhQuery::Initialize()
@@ -33,8 +47,7 @@ bool CPdhQuery::Initialize()
         status = PdhAddEnglishCounter(query, fullCounterPath.GetString(), NULL, &counter);
         if (status != ERROR_SUCCESS)
         {
-            PdhCloseQuery(query);
-            query = nullptr;
+            Close();
             return false;
         }
     }

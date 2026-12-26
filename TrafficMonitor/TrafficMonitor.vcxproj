@@ -827,6 +827,7 @@
     <ClInclude Include="PdhHardwareQuery\CPUUsage.h" />
     <ClInclude Include="PdhHardwareQuery\CpuFreq.h" />
     <ClInclude Include="PdhHardwareQuery\GpuUsage.h" />
+    <ClInclude Include="PdhHardwareQuery\GpuRecovery.h" />
     <ClInclude Include="PdhHardwareQuery\GpuSelection.h" />
     <ClInclude Include="PdhHardwareQuery\GpuMemory.h" />
     <ClInclude Include="PdhHardwareQuery\DiskUsage.h" />

@@ -8,6 +8,8 @@ class CGpuMemory
 {
 public:
     static std::vector<GpuSelection::Adapter> Enumerate();
+    bool Stale() const { return m_factory && !m_factory->IsCurrent(); }
+    bool Refresh(bool reopen);
     GpuSelection::Reading Sample(const std::wstring& preference);
     const GpuSelection::Adapter* Selected() const { return m_selected; }
 
@@ -19,7 +21,7 @@ private:
         bool Read(std::uint64_t luid, std::uint64_t& bytes)
         {
             std::vector<CounterValueItem> values;
-            return Initialize() && QueryValues(values) && GpuSelection::Sum(values, luid, bytes);
+            return QueryValues(values) && GpuSelection::Sum(values, luid, bytes);
         }
     };
 
@@ -27,6 +29,7 @@ private:
     Microsoft::WRL::ComPtr<IDXGIFactory1> m_factory;
     std::vector<GpuSelection::Adapter> m_adapters;
     const GpuSelection::Adapter* m_selected{};
+    bool m_enumerated{};
     Counter m_usage{ L"\\GPU Adapter Memory(*)\\Dedicated Usage" };
     Counter m_limit{ L"\\GPU Adapter Memory(*)\\Dedicated Limit" };
 };
