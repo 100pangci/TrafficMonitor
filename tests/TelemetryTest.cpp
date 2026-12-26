@@ -38,7 +38,8 @@ int main()
     assert(reading.valid && reading.used == 31 * GiB / 4 && reading.Percent() == 97);
     assert(Sum(values, Choose(adapters, L"igpu")->luid, reading.used) && reading.used == GiB / 2);
     assert(!Sum(values, 42, reading.used));
-    assert(Sum(std::vector<Counter>{{L"luid_0x0_0x2_phys_0", 0}}, 2, reading.used) && !reading.used);
+    const std::vector<Counter> idle{{L"luid_0x0_0x2_phys_0", 0}};
+    assert(Sum(idle, 2, reading.used) && !reading.used);
 
     PingHistory ping;
     assert(ping.Loss() < 0);

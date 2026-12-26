@@ -625,6 +625,7 @@ void CTaskBarSettingsDlg::SaveColorSettingToDefaultStyle()
     {
         int default_style_saved{ CWindowsSettingHelper::IsWindows10LightTheme() ? m_data.light_default_style : m_data.dark_default_style };
         ModifyDefaultStyle(default_style_saved);
+        theApp.m_taskbar_default_style.SaveConfig();
     }
 }
 

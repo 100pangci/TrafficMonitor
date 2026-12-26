@@ -770,7 +770,10 @@ void CTrafficMonitorDlg::UpdateNotifyIconTip()
     strTip += CCommon::StringFormat(_T("\r\nCPU: <%1%> %"), { theApp.m_cpu_usage });
     strTip += CCommon::StringFormat(_T("\r\n<%1%>: <%2%> %"), { CCommon::LoadText(IDS_MEMORY), theApp.m_memory_usage });
     if (theApp.m_vram.valid)
-        strTip += L"\r\nVRAM: " + CommonDisplayItem(TDI_GPU_MEMORY).GetItemValueText(true);
+    {
+        strTip += L"\r\nVRAM: ";
+        strTip += CommonDisplayItem(TDI_GPU_MEMORY).GetItemValueText(true);
+    }
     if (IsTemperatureNeeded())
     {
         if (theApp.m_general_data.IsHardwareEnable(HI_GPU) && theApp.m_gpu_usage >= 0)
@@ -1569,11 +1572,8 @@ void CTrafficMonitorDlg::DoMonitorAcquisition()
         if (!gpu_sensors_paused)
             gpu_temperature = theApp.m_pMonitor->GpuTemperature();
         main_board_temperature = theApp.m_pMonitor->MainboardTemperature();
-        if (!gpu_sensors_paused && theApp.m_general_data.IsHardwareEnable(HI_GPU))
-        {
-            if (gpu_preference.empty())
-                gpu_usage = theApp.m_pMonitor->GpuUsage();
-        }
+        if (gpu_preference.empty() && !gpu_sensors_paused && theApp.m_general_data.IsHardwareEnable(HI_GPU))
+            gpu_usage = theApp.m_pMonitor->GpuUsage();
         if (!cpu_freq_acquired)
             cpu_freq = theApp.m_pMonitor->CpuFreq();
         //获取CPU温度

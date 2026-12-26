@@ -1554,7 +1554,7 @@ int CTrafficMonitorApp::GetDPI(DPIType type) const
 
 void* CTrafficMonitorApp::GetMainWindowHwnd()
 {
-    return m_pMainWnd->GetSafeHwnd();
+    return m_pMainWnd ? m_pMainWnd->GetSafeHwnd() : nullptr;
 }
 
 void* CTrafficMonitorApp::GetTaskbarWindowHwnd()

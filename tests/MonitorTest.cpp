@@ -77,10 +77,14 @@ int main()
     for (int i = 0; ping.Delay() < 0 && i < 300; ++i)
         std::this_thread::sleep_for(10ms);
     assert(ping.Delay() == 0);
+    PingHistory snapshot;
+    assert(ping.Read(snapshot) && snapshot.Sent() == 1 && snapshot.Delay() == 0);
+    assert(!ping.Read(snapshot));
     ping.Configure(L"new", 3600);
     assert(ping.Delay() == 0);
     ping.Configure(L"", 3600);
     assert(ping.Delay() == -1);
+    assert(ping.Read(snapshot) && !snapshot.Sent());
     ping.Stop();
     assert(calls == 2);
 }

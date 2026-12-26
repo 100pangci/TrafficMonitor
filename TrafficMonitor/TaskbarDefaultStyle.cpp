@@ -8,10 +8,8 @@ CTaskbarDefaultStyle::CTaskbarDefaultStyle()
 {
 }
 
-CTaskbarDefaultStyle::~CTaskbarDefaultStyle()
-{
-	SaveConfig();
-}
+// Presets contain plugin item IDs. Save them while the plugin DLLs are loaded.
+CTaskbarDefaultStyle::~CTaskbarDefaultStyle() = default;
 
 void CTaskbarDefaultStyle::LoadConfig()
 {
@@ -83,7 +81,7 @@ void CTaskbarDefaultStyle::SaveConfig() const
             CString log_str;
             log_str.Format(_T("在保存预设%d时检测到背景色和文字颜色都为黑色，该预设未被保存。"), i);
             CCommon::WriteLog(log_str, theApp.m_log_path.c_str());
-            return;
+            continue;
         }
 	}
 	ini.Save();
