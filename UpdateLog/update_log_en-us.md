@@ -1,6 +1,13 @@
 **[简体中文](./update_log.md) | [繁體中文](./update_log_zh-tw.md) | English**
 
 # TrafficMonitor Update log
+## V1.89 (2026/12/26)
+
+- Standard and Lite now display used and total dedicated GPU memory and percentage. Choose an adapter automatically or manually in General Settings. Usage and capacity refer to the same GPU. A disconnected selection is retained. Manual selection also controls GPU utilization. Temperature still uses the existing sensor source.
+- Customize taskbar graph colors by item and save them in separate light and dark presets. Enable Ping to plot latency and display loss over the last 60 probes.
+- Fix PNG bitmap cleanup, taskbar handle access during plugin initialization, D3D10 query polling and mixed-DPI settings pages.
+- Save complete traffic snapshots atomically. If history is unreadable or incomplete, keep both files intact, run in read-only mode and try to display the backup.
+
 ## V1.88 (2026/12/26)
 
 - Set speed precision separately for the floating window and taskbar. Keep automatic formatting or select 0 to 8 decimal places in compact and regular modes, with byte or bit units. Taskbar sizing accounts for fixed precision.

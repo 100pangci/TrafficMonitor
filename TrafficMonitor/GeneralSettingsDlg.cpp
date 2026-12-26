@@ -50,6 +50,7 @@ void CGeneralSettingsDlg::SetControlMouseWheelEnable(bool enable)
     m_traffic_tip_combo.SetMouseWheelEnable(enable);
     m_language_combo.SetMouseWheelEnable(enable);
     m_ping_target_combo.SetMouseWheelEnable(enable);
+    m_gpu_combo.SetMouseWheelEnable(enable);
     m_ping_interval_edit.SetMouseWheelEnable(enable);
     m_traffic_tip_edit.SetMouseWheelEnable(enable);
     m_memory_tip_edit.SetMouseWheelEnable(enable);
@@ -193,6 +194,7 @@ void CGeneralSettingsDlg::DoDataExchange(CDataExchange* pDX)
     DDX_Control(pDX, IDC_SELECT_CPU_COMBO, m_select_cpu_combo);
     DDX_Control(pDX, IDC_PLUGIN_MANAGE_BUTTON, m_plugin_manager_btn);
     DDX_Control(pDX, IDC_SELECT_CONNECTIONS_BUTTON, m_select_connection_btn);
+    DDX_Control(pDX, IDC_GPU_ADAPTER, m_gpu_combo);
     DDX_Control(pDX, IDC_PING_TARGET_COMBO, m_ping_target_combo);
     DDX_Control(pDX, IDC_PING_INTERVAL_EDIT, m_ping_interval_edit);
 }
@@ -448,6 +450,25 @@ BOOL CGeneralSettingsDlg::OnInitDialog()
 
     m_plugin_manager_btn.SetIcon(theApp.GetMenuIcon(IDI_PLUGINS));
 
+    m_gpu_combo.AddString(CCommon::LoadText(IDS_AUTO));
+    m_gpu_keys.push_back(L"");
+    int selected = 0;
+    for (const auto& adapter : CGpuMemory::Enumerate())
+    {
+        const int index = m_gpu_combo.AddString(adapter.name.c_str());
+        m_gpu_keys.push_back(adapter.key);
+        if (m_data.gpu_adapter == adapter.key)
+            selected = index;
+    }
+    if (!m_data.gpu_adapter.empty() && !selected)
+    {
+        selected = m_gpu_combo.AddString(CCommon::LoadText(L"TXT_GPU_DISCONNECTED"));
+        m_gpu_keys.push_back(m_data.gpu_adapter);
+    }
+    m_gpu_combo.SetCurSel(selected);
+    CheckDlgButton(IDC_VRAM_CPU_SLOT, m_data.vram_in_cpu_slot ? BST_CHECKED : BST_UNCHECKED);
+    CheckDlgButton(IDC_PING_CURVE, m_data.ping_curve ? BST_CHECKED : BST_UNCHECKED);
+
     //初始化网络延迟监控的控件
     m_ping_target_combo.AddString(CCommon::LoadText(L"TXT_PING_TARGET_ALIDNS"));
     m_ping_target_combo.AddString(CCommon::LoadText(L"TXT_PING_TARGET_GOOGLEDNS"));
@@ -496,9 +517,10 @@ void CGeneralSettingsDlg::OnCbnSelchangePingTargetCombo()
     EnableDlgCtrl(IDC_PING_TARGET_COMBO, enabled);
     EnableDlgCtrl(IDC_PING_IP_EDIT, enabled && m_ping_target_combo.GetCurSel() == 2);
     EnableDlgCtrl(IDC_PING_INTERVAL_EDIT, enabled);
+    EnableDlgCtrl(IDC_PING_CURVE, enabled);
 }
 
-bool CGeneralSettingsDlg::ReadPingSettings()
+bool CGeneralSettingsDlg::ReadMonitorSettings()
 {
     const bool enabled = IsDlgButtonChecked(IDC_PING_ENABLE) == BST_CHECKED;
     const int target = m_ping_target_combo.GetCurSel();
@@ -514,6 +536,11 @@ bool CGeneralSettingsDlg::ReadPingSettings()
     }
     if (valid)
         m_data.ping_custom_ip = ip.GetString();
+    const int gpu = m_gpu_combo.GetCurSel();
+    if (gpu >= 0 && static_cast<size_t>(gpu) < m_gpu_keys.size())
+        m_data.gpu_adapter = m_gpu_keys[gpu];
+    m_data.vram_in_cpu_slot = IsDlgButtonChecked(IDC_VRAM_CPU_SLOT) == BST_CHECKED;
+    m_data.ping_curve = IsDlgButtonChecked(IDC_PING_CURVE) == BST_CHECKED;
     m_data.ping_enabled = enabled;
     m_data.ping_target = target;
     m_data.ping_interval = std::clamp(m_ping_interval_edit.GetValue(), PING_INTERVAL_MIN, PING_INTERVAL_MAX);

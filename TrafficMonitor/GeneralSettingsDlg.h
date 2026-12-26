@@ -14,7 +14,7 @@ public:
     virtual ~CGeneralSettingsDlg();
 
     static void CheckTaskbarDisplayItem();
-    bool ReadPingSettings();
+    bool ReadMonitorSettings();
 
     //选项设置数据
     GeneralSettingData m_data;
@@ -45,6 +45,8 @@ protected:
     CToolTipCtrl m_toolTip;
     CSpinEdit m_monitor_span_edit;
     CComboBox2 m_ping_target_combo;
+    CComboBox2 m_gpu_combo;
+    std::vector<std::wstring> m_gpu_keys;
     CSpinEdit m_ping_interval_edit;
     CSpinEdit m_cpu_temp_tip_edit;
     CSpinEdit m_gpu_temp_tip_edit;

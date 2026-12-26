@@ -102,7 +102,7 @@ BOOL COptionsDlg::OnInitDialog()
 
 void COptionsDlg::OnOK()
 {
-    if (!m_tab3_dlg.ReadPingSettings())
+    if (!m_tab3_dlg.ReadMonitorSettings())
     {
         m_tab.SetCurTab(2);
         return;
@@ -134,7 +134,7 @@ void COptionsDlg::OnSize(UINT nType, int cx, int cy)
 
 void COptionsDlg::OnBnClickedApplyButton()
 {
-    if (!m_tab3_dlg.ReadPingSettings())
+    if (!m_tab3_dlg.ReadMonitorSettings())
     {
         m_tab.SetCurTab(2);
         return;

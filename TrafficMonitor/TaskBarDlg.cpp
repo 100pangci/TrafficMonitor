@@ -184,7 +184,6 @@ void CTaskBarDlg::ShowInfo(CDC* pDC)
               }}});
     IDrawCommon& draw = *draw_common_interface;
     const bool show_dashed_box = theApp.m_taskbar_data.show_graph_dashed_box;
-    const COLORREF dashed_box_color = show_dashed_box ? theApp.m_taskbar_data.GetUsageGraphColor() : 0;
     // 绘制任务栏项目
     for (auto iter = m_item_widths.begin(); iter != m_item_widths.end(); ++iter)
     {
@@ -192,7 +191,7 @@ void CTaskBarDlg::ShowInfo(CDC* pDC)
         if (!item_rect.IsRectEmpty())
         {
             if (show_dashed_box)
-                draw.DrawRectOutLine(item_rect, dashed_box_color, 1, true);
+                draw.DrawRectOutLine(item_rect, theApp.m_taskbar_data.GetUsageGraphColor(*iter), 1, true);
 
             if (iter->IsPlugin())
                 DrawPluginItem(draw, iter->PluginItem(), item_rect, iter->item_width.label_width, iter->is_double_line);
@@ -239,14 +238,48 @@ void CTaskBarDlg::DrawDisplayItem(IDrawCommon& drawer, DisplayItem type, CRect r
         rect_value.top = rect_label.bottom;
     }
 
+    // Plot actual completed probes, independent of the redraw and traffic sampling rates.
+    if (type == TDI_PING && theApp.m_general_data.ping_curve && rect.Width() > 2 && rect.Height() > 2)
+    {
+        const auto& samples = theApp.m_ping_history.samples;
+        const auto color = theApp.m_taskbar_data.GetUsageGraphColor(type);
+        int peak = 10;
+        for (int sample : samples)
+            peak = max(peak, sample);
+        CPoint previous{};
+        bool connected = false;
+        int offset = static_cast<int>(samples.size());
+        for (int sample : samples)
+        {
+            const int x = rect.right - 2 - (--offset) * (rect.Width() - 3) / (PingHistory::Capacity - 1);
+            if (sample < 0)
+            {
+                connected = false;
+                drawer.DrawLine(CPoint(x, rect.top + 1), CPoint(x, rect.top + 3), color);
+                continue;
+            }
+            CPoint point(x, rect.bottom - 2 - MulDiv(sample, rect.Height() - 3, peak));
+            drawer.DrawLine(connected ? previous : CPoint(x, point.y + 1), point, color);
+            previous = point;
+            connected = true;
+        }
+    }
     // 绘制状态条
-    if (type == TDI_CPU || type == TDI_MEMORY || type == TDI_GPU_USAGE || type == TDI_CPU_TEMP
+    if (type == TDI_GPU_MEMORY || type == TDI_GPU_MEMORY_PERCENT || type == TDI_PING_LOSS ||
+        type == TDI_CPU || type == TDI_MEMORY || type == TDI_GPU_USAGE || type == TDI_CPU_TEMP
         || type == TDI_GPU_TEMP || type == TDI_HDD_TEMP || type == TDI_MAIN_BOARD_TEMP || type == TDI_HDD_USAGE
         || type == TDI_UP || type == TDI_DOWN || type == TDI_TOTAL_SPEED/* ||type==TDI_CPU_FREQ*/)
     {
         int figure_value{};
         switch (type)
         {
+        case TDI_GPU_MEMORY:
+        case TDI_GPU_MEMORY_PERCENT:
+            figure_value = theApp.m_vram.Percent();
+            break;
+        case TDI_PING_LOSS:
+            figure_value = static_cast<int>(theApp.m_ping_history.Loss());
+            break;
         case TDI_CPU:
             figure_value = theApp.m_cpu_usage;
             break;
@@ -297,7 +330,7 @@ void CTaskBarDlg::DrawDisplayItem(IDrawCommon& drawer, DisplayItem type, CRect r
             }
             else
             {
-                TryDrawStatusBar(drawer, rect, figure_value);
+                TryDrawStatusBar(drawer, rect, type, figure_value);
             }
         }
     }
@@ -338,7 +371,7 @@ void CTaskBarDlg::DrawPluginItem(IDrawCommon& drawer, IPluginItem* item, CRect r
             //柱状图
             else
             {
-                TryDrawStatusBar(drawer, rect, figure_value);
+                TryDrawStatusBar(drawer, rect, item, figure_value);
             }
         }
     }
@@ -449,14 +482,14 @@ void CTaskBarDlg::DisableRenderFeatureIfNecessary(CSupportedRenderEnums& ref_sup
     }
 }
 
-void CTaskBarDlg::TryDrawStatusBar(IDrawCommon& drawer, const CRect& rect_bar, int usage_percent)
+void CTaskBarDlg::TryDrawStatusBar(IDrawCommon& drawer, const CRect& rect_bar, CommonDisplayItem item, int usage_percent)
 {
     //限制范围
     if (usage_percent > 100)
         usage_percent = 100;
     if (usage_percent < 0)
         usage_percent = 0;
-    COLORREF graph_color = theApp.m_taskbar_data.GetUsageGraphColor();
+    COLORREF graph_color = theApp.m_taskbar_data.GetUsageGraphColor(item);
     CSize fill_size = CSize(rect_bar.Width() * usage_percent / 100, rect_bar.Height());
     CRect rect_fill(rect_bar.TopLeft(), fill_size);
     drawer.FillRect(rect_fill, graph_color);
@@ -718,8 +751,16 @@ CString CTaskBarDlg::GetMouseTipsInfo()
     tip_info += temp;
     if (theApp.m_general_data.ping_enabled)
     {
-        temp.Format(L"\r\nPing (%s): %s", theApp.m_general_data.PingAddress().c_str(),
-            CCommon::PingToString(theApp.m_ping_delay, theApp.m_taskbar_data).GetString());
+        temp.Format(L"\r\nPing (%s): %s   %s: %s (%d/%d)", theApp.m_general_data.PingAddress().c_str(),
+            CommonDisplayItem(TDI_PING).GetItemValueText(false).GetString(), CCommon::LoadText(L"TXT_PACKET_LOSS").GetString(),
+            CommonDisplayItem(TDI_PING_LOSS).GetItemValueText(false).GetString(),
+            theApp.m_ping_history.Lost(), theApp.m_ping_history.Sent());
+        tip_info += temp;
+    }
+    if (theApp.m_vram.valid)
+    {
+        temp.Format(L"\r\nVRAM (%s): %s (%d%%)", theApp.m_vram.name.c_str(),
+            CommonDisplayItem(TDI_GPU_MEMORY).GetItemValueText(false).GetString(), theApp.m_vram.Percent());
         tip_info += temp;
     }
     if (!IsItemShow(TDI_UP))
@@ -1505,7 +1546,7 @@ bool CTaskBarDlg::CheckClickedItem(CPoint point)
 void CTaskBarDlg::TryDrawGraph(IDrawCommon& drawer, const CRect& value_rect, CommonDisplayItem item_type)
 {
     std::list<int>& list = m_map_history_data[item_type];
-    COLORREF graph_color = theApp.m_taskbar_data.GetUsageGraphColor();
+    COLORREF graph_color = theApp.m_taskbar_data.GetUsageGraphColor(item_type);
     int i{ -1 };
     for (int value : list)
     {

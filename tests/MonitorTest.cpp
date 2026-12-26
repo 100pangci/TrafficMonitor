@@ -1,6 +1,7 @@
 #include "../TrafficMonitor/SpeedFormat.h"
 #include "../TrafficMonitor/PingMonitor.h"
 #include <cassert>
+#include <atomic>
 #include <future>
 
 using namespace std::chrono_literals;

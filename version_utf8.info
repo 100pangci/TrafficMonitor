@@ -1,25 +1,25 @@
 ﻿<root>
-	<version>1.88</version>
+	<version>1.89</version>
 	<GitHub>
-		<link>https://github.com/100pangci/TrafficMonitor/releases/download/V1.88/TrafficMonitor_V1.88_x86.zip</link>
-		<link_x64>https://github.com/100pangci/TrafficMonitor/releases/download/V1.88/TrafficMonitor_V1.88_x64.zip</link_x64>
-		<link_arm64ec>https://github.com/100pangci/TrafficMonitor/releases/download/V1.88/TrafficMonitor_V1.88_arm64ec.zip</link_arm64ec>
-		<link_without_temperature>https://github.com/100pangci/TrafficMonitor/releases/download/V1.88/TrafficMonitor_V1.88_x86_Lite.zip</link_without_temperature>
-		<link_without_temperature_x64>https://github.com/100pangci/TrafficMonitor/releases/download/V1.88/TrafficMonitor_V1.88_x64_Lite.zip</link_without_temperature_x64>
-		<link_without_temperature_arm64ec>https://github.com/100pangci/TrafficMonitor/releases/download/V1.88/TrafficMonitor_V1.88_arm64ec_Lite.zip</link_without_temperature_arm64ec>
+		<link>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89/TrafficMonitor_V1.89_x86.zip</link>
+		<link_x64>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89/TrafficMonitor_V1.89_x64.zip</link_x64>
+		<link_arm64ec>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89/TrafficMonitor_V1.89_arm64ec.zip</link_arm64ec>
+		<link_without_temperature>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89/TrafficMonitor_V1.89_x86_Lite.zip</link_without_temperature>
+		<link_without_temperature_x64>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89/TrafficMonitor_V1.89_x64_Lite.zip</link_without_temperature_x64>
+		<link_without_temperature_arm64ec>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89/TrafficMonitor_V1.89_arm64ec_Lite.zip</link_without_temperature_arm64ec>
 	</GitHub>
 	<!-- V1.87 clients read this legacy key by default in Simplified Chinese. Keep the GitHub links identical. -->
 	<Gitee>
-		<link>https://github.com/100pangci/TrafficMonitor/releases/download/V1.88/TrafficMonitor_V1.88_x86.zip</link>
-		<link_x64>https://github.com/100pangci/TrafficMonitor/releases/download/V1.88/TrafficMonitor_V1.88_x64.zip</link_x64>
-		<link_arm64ec>https://github.com/100pangci/TrafficMonitor/releases/download/V1.88/TrafficMonitor_V1.88_arm64ec.zip</link_arm64ec>
-		<link_without_temperature>https://github.com/100pangci/TrafficMonitor/releases/download/V1.88/TrafficMonitor_V1.88_x86_Lite.zip</link_without_temperature>
-		<link_without_temperature_x64>https://github.com/100pangci/TrafficMonitor/releases/download/V1.88/TrafficMonitor_V1.88_x64_Lite.zip</link_without_temperature_x64>
-		<link_without_temperature_arm64ec>https://github.com/100pangci/TrafficMonitor/releases/download/V1.88/TrafficMonitor_V1.88_arm64ec_Lite.zip</link_without_temperature_arm64ec>
+		<link>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89/TrafficMonitor_V1.89_x86.zip</link>
+		<link_x64>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89/TrafficMonitor_V1.89_x64.zip</link_x64>
+		<link_arm64ec>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89/TrafficMonitor_V1.89_arm64ec.zip</link_arm64ec>
+		<link_without_temperature>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89/TrafficMonitor_V1.89_x86_Lite.zip</link_without_temperature>
+		<link_without_temperature_x64>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89/TrafficMonitor_V1.89_x64_Lite.zip</link_without_temperature_x64>
+		<link_without_temperature_arm64ec>https://github.com/100pangci/TrafficMonitor/releases/download/V1.89/TrafficMonitor_V1.89_arm64ec_Lite.zip</link_without_temperature_arm64ec>
 	</Gitee>
 	<update_contents>
-		<contents_zh_cn>- 主窗口和任务栏可分别设置网速小数位数。默认自动调整，也可以固定为 0 到 8 位，支持简洁模式、字节和比特单位。任务栏按精度预留空间。\n- 常规设置新增 Ping 延迟监控，默认关闭。可选择阿里 DNS、Google DNS 或自定义 IPv4 地址，检测间隔为 1 到 3600 秒，默认 15 秒。检测在后台进行，超时显示 NA。\n- 开启后可在鼠标提示中查看目标和延迟。在任务栏显示项目中勾选“延迟”即可常驻显示。主窗口支持带 ping 字段的 XML 皮肤，也可选择用延迟替换内存显示。</contents_zh_cn>
-		<contents_en>- Set speed precision separately for the floating window and taskbar. Keep automatic formatting or select 0 to 8 decimal places in compact and regular modes, with byte or bit units. Taskbar sizing accounts for fixed precision.\n- Enable optional background Ping in General Settings. Choose Alibaba DNS, Google DNS or a custom IPv4 address. The interval ranges from 1 to 3600 seconds and defaults to 15 seconds. Timeouts display NA.\n- See the target and latency in tooltips or select Ping in the taskbar display items. XML skins can use a ping field. Other layouts can optionally show Ping in the memory slot.</contents_en>
-		<contents_zh_tw>- 主視窗和工作列可分別設定網速小數位數。預設自動調整，也可以固定為 0 至 8 位，支援精簡模式、位元組和位元單位。工作列依精度預留空間。\n- 一般設定新增 Ping 延遲監控，預設關閉。可選擇阿里 DNS、Google DNS 或自訂 IPv4 位址，偵測間隔為 1 至 3600 秒，預設 15 秒。偵測在背景進行，逾時顯示 NA。\n- 啟用後可在滑鼠提示中查看目標和延遲。在工作列顯示項目中勾選「延遲」即可常駐顯示。主視窗支援帶有 ping 欄位的 XML 面板，也可選擇用延遲取代記憶體顯示。</contents_zh_tw>
+		<contents_zh_cn>- 标准版和 Lite 版新增显存用量、总量和占用率。在常规设置中自动或手动选择显卡。用量和容量按同一适配器匹配，手选显卡离线时保留选择。手动选择也用于 GPU 利用率，温度沿用原硬件监控来源。\n- 任务栏支持为每个项目单独设置图表颜色，深浅色预设分别保存。开启 Ping 后可在任务栏查看最近 60 次探测的延迟曲线和丢包率。\n- 修复 PNG 皮肤重绘的位图释放顺序、插件初始化时获取任务栏句柄的空指针问题、D3D10 绘制等待条件和设置子页面 DPI 不一致。\n- 历史流量改用完整快照原子保存。读取失败或记录不完整时保留原文件和备份，本次运行只读并尝试从备份恢复显示。</contents_zh_cn>
+		<contents_en>- Standard and Lite now display used and total dedicated GPU memory and percentage. Choose an adapter automatically or manually in General Settings. Usage and capacity refer to the same GPU. A disconnected selection is retained. Manual selection also controls GPU utilization. Temperature still uses the existing sensor source.\n- Customize taskbar graph colors by item and save them in separate light and dark presets. Enable Ping to plot latency and display loss over the last 60 probes.\n- Fix PNG bitmap cleanup, taskbar handle access during plugin initialization, D3D10 query polling and mixed-DPI settings pages.\n- Save complete traffic snapshots atomically. If history is unreadable or incomplete, keep both files intact, run in read-only mode and try to display the backup.</contents_en>
+		<contents_zh_tw>- 標準版和 Lite 版新增顯示記憶體用量、總量和使用率。在一般設定中自動或手動選擇顯示卡。用量和容量使用同一張顯示卡，離線時保留手動選擇。手動選擇也會套用至 GPU 使用率，溫度沿用原硬體監控來源。\n- 工作列支援為各項目獨立設定圖表色彩，深淺色預設分別儲存。啟用 Ping 後可在工作列查看最近 60 次偵測的延遲曲線和封包遺失率。\n- 修正 PNG 面板重繪時的點陣圖釋放順序、外掛初始化時取得工作列控制代碼的空指標、D3D10 繪圖等待條件及設定頁 DPI 不一致。\n- 歷史流量改為以原子方式儲存完整快照。讀取失敗或資料不完整時保留原始檔與備份，本次執行唯讀並嘗試從備份還原顯示。</contents_zh_tw>
 	</update_contents>
 </root>

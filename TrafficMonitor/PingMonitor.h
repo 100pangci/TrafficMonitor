@@ -1,5 +1,5 @@
 #pragma once
-#include <atomic>
+#include "PingHistory.h"
 #include <chrono>
 #include <condition_variable>
 #include <mutex>
@@ -21,14 +21,27 @@ public:
             return;
         m_target = target;
         m_seconds = seconds;
-        m_delay = -1;
+        m_history.Reset();
         ++m_generation;
         if (!m_target.empty() && !m_worker.joinable())
             m_worker = std::thread(&PingMonitor::Run, this);
         m_changed.notify_one();
     }
 
-    int Delay() const { return m_delay.load(); }
+    int Delay() const
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        return m_history.Delay();
+    }
+
+    bool Read(PingHistory& snapshot) const
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        if (snapshot.revision == m_history.revision)
+            return false;
+        snapshot = m_history;
+        return true;
+    }
 
     void Stop()
     {
@@ -59,7 +72,7 @@ private:
             // A reply from before a target change or suspend is obsolete.
             if (generation != m_generation || m_stopping)
                 continue;
-            m_delay = delay;
+            m_history.Add(delay);
             m_changed.wait_until(lock, next, [this, generation] {
                 return m_stopping || generation != m_generation;
             });
@@ -67,12 +80,12 @@ private:
     }
 
     Probe m_probe;
-    std::mutex m_mutex;
+    mutable std::mutex m_mutex;
     std::condition_variable m_changed;
     std::wstring m_target;
     int m_seconds{ 0 };
     unsigned m_generation{ 0 };
     bool m_stopping{ false };
-    std::atomic<int> m_delay{ -1 };
+    PingHistory m_history;
     std::thread m_worker;
 };
