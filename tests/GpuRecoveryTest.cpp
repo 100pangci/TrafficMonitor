@@ -38,12 +38,12 @@ struct Engine
 {
     int reopens{}, usage{};
     std::uint64_t requested{};
-    bool warmup{}, broken{};
-    void Reopen() { ++reopens; warmup = true; }
+    bool warmup{}, broken{}, stale{};
+    void Reopen() { ++reopens; stale = false; warmup = true; }
     void GetGpuUsage(int& value, const std::uint64_t* id)
     {
         requested = id ? *id : 0;
-        if (!broken && !warmup)
+        if (!stale && !broken && !warmup)
             value = usage;
         warmup = false;
     }
@@ -106,6 +106,28 @@ int main()
     assert(engine.reopens == before + 1);
     engine.broken = false;
     assert(poll(145000).usage == 37);
+
+    // No messages or topology change. Only reopening can repair this handle.
+    const int memoryBefore = memory.reopens;
+    engine.stale = true;
+    for (int i = 0; i < 3; ++i)
+        assert(poll(146000 + i * 1000).usage == -1 && engine.stale);
+    assert(poll(149000).usage == -1 && !engine.stale);
+    assert(poll(150000).usage == 37 && memory.reopens == memoryBefore);
+
+    GpuRecovery::Retry retry;
+    std::uint64_t now = 0;
+    for (const unsigned delay : { 2000, 4000, 8000, 16000, 30000, 30000 })
+    {
+        for (int i = 0; i < 3; ++i)
+            retry.Observe(false);
+        assert(retry.Due(now));
+        for (int i = 0; i < 3; ++i)
+            retry.Observe(false);
+        now += delay;
+        assert(!retry.Due(now - 1));
+    }
+    assert(retry.Due(now));
 
     GpuRecovery::Sensors sensors;
     for (int i = 0; i < 10; ++i)
