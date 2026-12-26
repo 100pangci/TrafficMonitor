@@ -2164,7 +2164,12 @@ void CTrafficMonitorDlg::OnTimer(UINT_PTR nIDEvent)
             }
 
             m_tBarDlg->AdjustWindowPos();
-            m_tBarDlg->Invalidate(FALSE);
+            //没有图表或插件时不需要以10fps频率重绘，显示数据更新时再重绘，以降低CPU和功耗
+            if (theApp.m_taskbar_data.show_status_bar || theApp.m_taskbar_data.show_netspeed_figure
+                || !theApp.m_taskbar_data.plugin_display_item.data().empty())
+            {
+                m_tBarDlg->Invalidate(FALSE);
+            }
         }
     }
 
@@ -3084,7 +3089,10 @@ afx_msg LRESULT CTrafficMonitorDlg::OnMonitorInfoUpdated(WPARAM wParam, LPARAM l
     }
     //更新任务栏窗口鼠标提示
     if (IsTaskbarWndValid())
+    {
         m_tBarDlg->UpdateToolTips();
+        m_tBarDlg->Invalidate(FALSE);
+    }
     return 0;
 }
 
