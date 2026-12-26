@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "HistoryTrafficFile.h"
+#include "HistoryReader.h"
 #include "Common.h"
 
 CHistoryTrafficFile::CHistoryTrafficFile(const wstring& file_path)
@@ -66,22 +67,6 @@ static bool WriteStringToFileAtomically(const wstring& file_path, const string& 
     return true;
 }
 
-void CHistoryTrafficFile::WriteTrafficRecord(ofstream& file, const HistoryTraffic& traffic) const
-{
-	char buff[64];
-	if (traffic.mixed)
-	{
-		sprintf_s(buff, "%.4d/%.2d/%.2d %llu", traffic.year, traffic.month, 
-			traffic.day, traffic.down_kBytes);
-	}
-	else
-	{
-		sprintf_s(buff, "%.4d/%.2d/%.2d %llu/%llu", traffic.year, traffic.month, 
-			traffic.day, traffic.up_kBytes, traffic.down_kBytes);
-	}
-	file << buff << "\n";
-}
-
 void CHistoryTrafficFile::UpdateCache() const
 {
 	// 更新缓存：合并今天的记录和历史记录链表
@@ -91,8 +76,10 @@ void CHistoryTrafficFile::UpdateCache() const
 	m_cache_dirty = false; // 标记缓存已更新
 }
 
-void CHistoryTrafficFile::Save() const
+bool CHistoryTrafficFile::Save(bool backup) const
 {
+    if (!m_can_save)
+        return false;
     string content;
     size_t total_size = 1 + m_history_traffics.size();
     content.reserve(64 + total_size * 32);
@@ -111,176 +98,45 @@ void CHistoryTrafficFile::Save() const
         AppendTrafficRecordToString(content, history_traffic);
     }
 
-    WriteStringToFileAtomically(m_file_path, content);
+    if (!WriteStringToFileAtomically(m_file_path, content))
+        return false;
+    return !backup || WriteStringToFileAtomically(m_file_path + L".bak", content);
 }
 
-bool CHistoryTrafficFile::IsTodayRecord() const
+bool CHistoryTrafficFile::Load()
 {
-	// 检查今天的记录日期是否正确
-	SYSTEMTIME current_time;
-	GetLocalTime(&current_time);
-	
-	return (m_today_traffic.year == current_time.wYear &&
-			m_today_traffic.month == current_time.wMonth &&
-			m_today_traffic.day == current_time.wDay);
-}
+    m_can_save = false;
+    std::vector<HistoryReader::Day> rows;
+    const DWORD attrs = ::GetFileAttributesW(m_file_path.c_str());
+    const bool missing = attrs == INVALID_FILE_ATTRIBUTES && ::GetLastError() == ERROR_FILE_NOT_FOUND;
+    if (!missing)
+    {
+        ifstream file{ m_file_path };
+        if (!HistoryReader::Read(file, rows))
+        {
+            if (m_size == 0)
+                MormalizeData();
+            return false;
+        }
+    }
 
-void CHistoryTrafficFile::SaveTodayOnly() const
-{
-	// 增量保存：只更新第一行（lines计数）和第二行（今天的记录）
-	// 前提：今天的记录日期正确（程序自己维护，无需读取文件判断）
-	
-	// 如果今天的记录日期不正确，说明日期刚改变，使用完整保存
-	if (!IsTodayRecord())
-	{
-		Save();
-		return;
-	}
-
-	// 文件不存在时，使用完整保存（首次保存）
-	if (!CCommon::FileExist(m_file_path.c_str()))
-	{
-		Save();
-		return;
-	}
-
-	// 读取文件剩余行（第3行及之后），用于增量更新
-	vector<string> remaining_lines;
-	string second_line_in_file;	//文件当前的第2行
-	ifstream in_file{ m_file_path };
-	if (in_file.is_open())
-	{
-		string line;
-		int line_num = 0;
-		while (std::getline(in_file, line))
-		{
-			line_num++;
-			if (line_num == 2)
-			{
-				second_line_in_file = line;
-			}
-			else if (line_num > 2) // 跳过前两行
-			{
-				remaining_lines.push_back(line);
-			}
-		}
-		in_file.close();
-	}
-
-	//下面的增量写入会丢弃文件中现有的第2行，因此必须先确认第2行确实是今天的记录。
-	//如果程序在跨天之后才启动（例如停机数日后重新打开），文件第2行仍是上一次的“今天”，
-	//直接增量保存会把那一天的记录永久丢失，此时必须退回完整保存。
-	SYSTEMTIME today_st{};
-	GetLocalTime(&today_st);
-	char today_buff[16];
-	sprintf_s(today_buff, "%.4d/%.2d/%.2d", today_st.wYear, today_st.wMonth, today_st.wDay);
-	const string today_str{ today_buff };
-	if (second_line_in_file.size() < today_str.size() ||
-		second_line_in_file.compare(0, today_str.size(), today_str) != 0)
-	{
-		Save();
-		return;
-	}
-
-	// 写入更新后的文件（一次性写入临时文件后替换原文件）
-	string content;
-	size_t total_size = 1 + m_history_traffics.size();
-	content.reserve(64 + remaining_lines.size() * 32);
-	char buff[64];
-	// 第一行：lines计数（今天的记录 + 历史记录）
-	sprintf_s(buff, "lines: \"%u\"\n", static_cast<unsigned int>(total_size));
-	content += buff;
-
-	// 第二行：今天的记录
-	AppendTrafficRecordToString(content, m_today_traffic);
-
-	// 剩余行：从文件读取，直接写入（不格式化）
-	for (const auto& line : remaining_lines)
-	{
-		content += line;
-		content += '\n';
-	}
-
-	WriteStringToFileAtomically(m_file_path, content);
-}
-
-void CHistoryTrafficFile::Load()
-{
-	m_today_traffic = HistoryTraffic{}; // 初始化今天的记录
-	m_history_traffics.clear(); // 清空历史记录链表
-	InvalidateCache(); // 标记缓存过期
-
-	ifstream file{ m_file_path };
-	string current_line, temp;
-	HistoryTraffic traffic;
-	bool is_first_data_line = true; // 标记是否是第一条数据行（今天的记录）
-	
-	if (CCommon::FileExist(m_file_path.c_str()))
-	{
-		// 跳过第一行（lines:）
-		std::getline(file, current_line);
-		
-		while (!file.eof())
-		{
-			std::getline(file, current_line);
-
-			if (current_line.size() < 12)
-			{
-				continue;
-			}
-			temp = current_line.substr(0, 4);
-			traffic.year = atoi(temp.c_str());
-			if (traffic.year < 1900 || traffic.year > 3000)
-			{
-				continue;
-			}
-			temp = current_line.substr(5, 2);
-			traffic.month = atoi(temp.c_str());
-			if (traffic.month < 1 || traffic.month > 12)
-			{
-				continue;
-			}
-			temp = current_line.substr(8, 2);
-			traffic.day = atoi(temp.c_str());
-			if (traffic.day < 1 || traffic.day > 31)
-			{
-				continue;
-			}
-
-			size_t separator_index = current_line.find(L'/', 11);
-			traffic.mixed = (separator_index == wstring::npos);
-			if (traffic.mixed)
-			{
-				temp = current_line.substr(11);
-				traffic.down_kBytes = atoll(temp.c_str());
-				traffic.up_kBytes = 0;
-			}
-			else
-			{
-				temp = current_line.substr(11, separator_index - 11);
-				traffic.up_kBytes = atoll(temp.c_str());
-				temp = current_line.substr(separator_index + 1);
-				traffic.down_kBytes = atoll(temp.c_str());
-			}
-			
-			if (traffic.year > 0 && traffic.month > 0 && traffic.day > 0 && traffic.kBytes() > 0)
-			{
-				if (is_first_data_line)
-				{
-					// 第一条数据行是今天的记录
-					m_today_traffic = traffic;
-					is_first_data_line = false;
-				}
-				else
-				{
-					// 其余是历史记录，插入到链表
-					m_history_traffics.push_back(traffic);
-				}
-			}
-		}
-	}
-
-	MormalizeData();
+    m_today_traffic = CreateTodayTraffic();
+    m_history_traffics.clear();
+    for (const auto& day : rows)
+    {
+        HistoryTraffic traffic{};
+        traffic.year = day.year;
+        traffic.month = day.month;
+        traffic.day = day.day;
+        traffic.mixed = day.mixed;
+        traffic.up_kBytes = day.up;
+        traffic.down_kBytes = day.down;
+        if (traffic.kBytes() > 0)
+            m_history_traffics.push_back(traffic);
+    }
+    MormalizeData();
+    m_can_save = true;
+    return true;
 }
 
 void CHistoryTrafficFile::LoadSize()

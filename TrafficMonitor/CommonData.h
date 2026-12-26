@@ -332,7 +332,10 @@ struct TaskBarSettingData : public PublicSettingData
     int netspeed_figure_max_value_unit{};   //网速占用图最大值的单位（0: KB, 1: MB）
     unsigned __int64 GetNetspeedFigureMaxValueInBytes() const;  //获取网速占用图的最大值（以字节为单位）
     bool graph_color_following_system{ false }; //占用图颜色跟随系统主题色
-    COLORREF GetUsageGraphColor() const;    //获取占用图的颜色
+    bool specify_each_item_graph_color{ false }; //是否指定每个项目的占用图颜色
+    std::map<CommonDisplayItem, COLORREF> graph_colors{}; //每个项目的占用图颜色
+    COLORREF GetUsageGraphColor() const;    //获取全局占用图的有效颜色
+    COLORREF GetUsageGraphColor(CommonDisplayItem item) const; //获取指定项目占用图的有效颜色
 
     bool disable_d2d{ false };//是否禁用d2d绘图
     DWORD update_layered_window_error_code{0}; // 使用D2D1渲染时，UpdateLayeredWindowIndirect失败的错误代码，会在关闭任务栏窗口时被重置为0
@@ -404,6 +407,9 @@ struct GeneralSettingData
 
     StringSet connections_hide;     //用于保存哪些网络要从“选择网络连接”子菜单项中隐藏
 
+    std::wstring gpu_adapter; // Empty selects the largest dedicated memory pool.
+    bool vram_in_cpu_slot{ false };
+
     std::wstring PingAddress() const
     {
         if (!ping_enabled)
@@ -418,6 +424,7 @@ struct GeneralSettingData
     }
 
     //网络延迟（ping）设置
+    bool ping_curve{ true };
     bool ping_enabled{ false };
     int ping_target{ 0 };                       //监控目标。0:阿里DNS(223.5.5.5); 1:谷歌DNS(8.8.8.8); 2:自定义
     std::wstring ping_custom_ip; //自定义的IP地址

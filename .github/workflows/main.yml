@@ -16,13 +16,14 @@ permissions:
 
 jobs:
   test:
-    name: Traffic, precision and Ping regression tests
+    name: Traffic, history, GPU, precision and Ping regression tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/TrafficSamplerTest.cpp -o /tmp/traffic-test && /tmp/traffic-test
 
       - run: g++ -std=c++17 -pthread -Wall -Wextra -Werror tests/MonitorTest.cpp -o /tmp/monitor-test && /tmp/monitor-test
+      - run: g++ -std=c++17 -Wall -Wextra -Werror tests/TelemetryTest.cpp -o /tmp/telemetry-test && /tmp/telemetry-test
 
   build:
     name: Build ${{ matrix.edition }} ${{ matrix.arch }}

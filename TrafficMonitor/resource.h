@@ -350,6 +350,11 @@
 #define IDC_PING_INTERVAL_EDIT          1226
 #define IDC_PRECISION_COMBO             1227
 #define IDC_PING_SLOT                   1228
+#define IDC_SPECIFY_EACH_ITEM_GRAPH_COLOR_CHECK   1229
+#define IDC_GRAPH_COLOR_STATIC                    1230
+#define IDC_GPU_ADAPTER                           1231
+#define IDC_VRAM_CPU_SLOT                         1232
+#define IDC_PING_CURVE                            1233
 #define IDC_AUTO_RUN_METHOD_TASK_SCHEDULE_RADIO 1221
 #define ID_32771                        32771
 #define ID_NETWORK_INFO                 32772
@@ -473,7 +478,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        349
 #define _APS_NEXT_COMMAND_VALUE         33666
-#define _APS_NEXT_CONTROL_VALUE         1229
+#define _APS_NEXT_CONTROL_VALUE         1234
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif

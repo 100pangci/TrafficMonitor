@@ -7,6 +7,7 @@
 
 #include "NetworkInfoDlg.h"
 #include "TrafficSampler.h"
+#include "PdhHardwareQuery/GpuMemory.h"
 #include "PingHelper.h"
 #include "PingMonitor.h"
 #include <atomic>
@@ -75,6 +76,9 @@ protected:
     CCPUUsage m_cpu_usage_helper;
     CPdhCpuFreq m_cpu_freq_helper;
     CPdhGPUUsage m_gpu_usage_helper;
+    CGpuMemory m_gpu_memory;
+    CCriticalSection m_vram_lock;
+    GpuSelection::Reading m_pending_vram;
     CPdhDiskUsage m_disk_usage_helper;
 
     bool m_get_disk_usage_by_pdh{};
@@ -123,6 +127,7 @@ protected:
     int m_skin_selected{};      //选择的皮肤序号
 
     SYSTEMTIME m_start_time;    //程序启动时的时间
+    CCriticalSection m_history_lock;
     CHistoryTrafficFile m_history_traffic{ theApp.m_history_traffic_path }; //储存历史流量
 
     CToolTipCtrl m_tool_tips;
@@ -185,10 +190,8 @@ public:
 protected:
     void UpdateNotifyIconTip();     //更新通知区图标的鼠标提示
 
-    void SaveHistoryTraffic();        // 增量保存，只更新第一行和今天的记录
-    void SaveHistoryTrafficFull();    // 完整保存，用于程序退出时确保所有数据都保存
+    void SaveHistoryTrafficFull();
     void LoadHistoryTraffic();
-    void BackupHistoryTrafficFile();
 
     void _OnOptions(int tab, CWnd* pParent);   //打开“选项”对话框的处理，tab：打开时切换的标签
 

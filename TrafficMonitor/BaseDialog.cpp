@@ -316,7 +316,14 @@ BOOL CBaseDialog::OnInitDialog()
     font_info.name = theApp.m_str_table.GetLanguageInfo().default_font_name.c_str();
     font_info.size = 9;
     UINT dpi_x{}, dpi_y{};
-    if (theApp.DPIFromRect(rect, &dpi_x, &dpi_y))
+    // A tab page is initially at a temporary position. Use the options window's monitor.
+    if (GetStyle() & WS_CHILD)
+    {
+        HWND root = ::GetAncestor(m_hWnd, GA_ROOT);
+        if (root)
+            ::GetWindowRect(root, &rect);
+    }
+    if (theApp.DPIFromRect(rect, &dpi_x, &dpi_y) && dpi_x != 0)
         m_dpi = dpi_x;
 
     font_info.Create(m_dlg_font, m_dpi);
@@ -326,8 +333,8 @@ BOOL CBaseDialog::OnInitDialog()
     {
         CRect rect;
         GetWindowRect(rect);
-        m_min_size.cx = rect.Width() * 96 / theApp.GetDpi();
-        m_min_size.cy = rect.Height() * 96 / theApp.GetDpi();
+        m_min_size.cx = rect.Width() * 96 / m_dpi;
+        m_min_size.cy = rect.Height() * 96 / m_dpi;
     }
 
     //载入设置

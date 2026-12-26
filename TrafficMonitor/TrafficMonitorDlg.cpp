@@ -156,8 +156,16 @@ CString CTrafficMonitorDlg::GetMouseTipsInfo()
     tip_info += temp;
     if (theApp.m_general_data.ping_enabled)
     {
-        temp.Format(L"\r\nPing (%s): %s", theApp.m_general_data.PingAddress().c_str(),
-            CCommon::PingToString(theApp.m_ping_delay, theApp.m_main_wnd_data).GetString());
+        temp.Format(L"\r\nPing (%s): %s   %s: %s (%d/%d)", theApp.m_general_data.PingAddress().c_str(),
+            CommonDisplayItem(TDI_PING).GetItemValueText(true).GetString(), CCommon::LoadText(L"TXT_PACKET_LOSS").GetString(),
+            CommonDisplayItem(TDI_PING_LOSS).GetItemValueText(true).GetString(),
+            theApp.m_ping_history.Lost(), theApp.m_ping_history.Sent());
+        tip_info += temp;
+    }
+    if (theApp.m_vram.valid)
+    {
+        temp.Format(L"\r\nVRAM (%s): %s (%d%%)", theApp.m_vram.name.c_str(),
+            CommonDisplayItem(TDI_GPU_MEMORY).GetItemValueText(true).GetString(), theApp.m_vram.Percent());
         tip_info += temp;
     }
     const CSkinFile::Layout& skin_layout{ theApp.m_cfg_data.m_show_more_info ? m_skin.GetLayoutInfo().layout_l : m_skin.GetLayoutInfo().layout_s }; //当前的皮肤布局
@@ -173,7 +181,8 @@ CString CTrafficMonitorDlg::GetMouseTipsInfo()
             CCommon::DataSizeToString(theApp.m_in_speed, theApp.m_main_wnd_data));
         tip_info += temp;
     }
-    if (!skin_layout.GetItem(TDI_CPU).show)
+    if (!skin_layout.GetItem(TDI_CPU).show || (theApp.m_general_data.vram_in_cpu_slot &&
+        !skin_layout.GetItem(TDI_GPU_MEMORY).show && !skin_layout.GetItem(TDI_GPU_MEMORY_PERCENT).show))
     {
         temp.Format(_T("\r\n%s: %d %%"), CCommon::LoadText(IDS_CPU_USAGE), theApp.m_cpu_usage);
         tip_info += temp;
@@ -760,6 +769,11 @@ void CTrafficMonitorDlg::UpdateNotifyIconTip()
     strTip += CCommon::StringFormat(_T("\r\n<%1%>: <%2%>/s"), { CCommon::LoadText(IDS_DOWNLOAD), in_speed });
     strTip += CCommon::StringFormat(_T("\r\nCPU: <%1%> %"), { theApp.m_cpu_usage });
     strTip += CCommon::StringFormat(_T("\r\n<%1%>: <%2%> %"), { CCommon::LoadText(IDS_MEMORY), theApp.m_memory_usage });
+    if (theApp.m_vram.valid)
+    {
+        strTip += L"\r\nVRAM: ";
+        strTip += CommonDisplayItem(TDI_GPU_MEMORY).GetItemValueText(true);
+    }
     if (IsTemperatureNeeded())
     {
         if (theApp.m_general_data.IsHardwareEnable(HI_GPU) && theApp.m_gpu_usage >= 0)
@@ -781,33 +795,29 @@ void CTrafficMonitorDlg::UpdateNotifyIconTip()
 
 }
 
-void CTrafficMonitorDlg::SaveHistoryTraffic()
-{
-    // 使用增量保存，只更新第一行和今天的记录，减少I/O操作
-    m_history_traffic.SaveTodayOnly();
-}
-
 void CTrafficMonitorDlg::SaveHistoryTrafficFull()
 {
-    // 完整保存，用于程序退出时确保所有数据都保存
-    m_history_traffic.Save();
+    CSingleLock lock(&m_history_lock, TRUE);
+    if (!m_history_traffic.Save(true))
+        CCommon::WriteLog(L"Traffic history or backup could not be saved.", theApp.m_log_path.c_str());
 }
 
 void CTrafficMonitorDlg::LoadHistoryTraffic()
 {
-    m_history_traffic.Load();
+    if (!m_history_traffic.Load())
+        CCommon::WriteLog(L"History unreadable or incomplete. Preserving both files in read-only mode.", theApp.m_log_path.c_str());
     CHistoryTrafficFile backup_file(theApp.m_history_traffic_path + L".bak");
     backup_file.LoadSize();     //读取备份文件中流量记录的数量
     
     // 如果备份文件中流量记录的数量大于当前的数量，尝试从备份文件中恢复
-    if (backup_file.Size() > m_history_traffic.Size())
+    if (!m_history_traffic.CanSave() || backup_file.Size() > m_history_traffic.Size())
     {
         size_t size_before = m_history_traffic.Size();
-        backup_file.Load();     //加载备份文件（会清理"未来"的记录）
+        const bool valid_backup = backup_file.Load();     //加载备份文件（会清理"未来"的记录）
         size_t backup_size_after_load = backup_file.Size();  //加载后实际的记录数（可能因为清理"未来"记录而减少）
         
         // 加载后，如果备份文件的记录数仍然大于当前文件，才进行恢复
-        if (backup_size_after_load > m_history_traffic.Size())
+        if (valid_backup && (!m_history_traffic.CanSave() || backup_size_after_load > m_history_traffic.Size()))
         {
             m_history_traffic.Merge(backup_file, true);
             size_t size_after = m_history_traffic.Size();
@@ -824,23 +834,6 @@ void CTrafficMonitorDlg::LoadHistoryTraffic()
 
     theApp.m_today_up_traffic = m_history_traffic.GetTodayUpTraffic();
     theApp.m_today_down_traffic = m_history_traffic.GetTodayDownTraffic();
-}
-
-void CTrafficMonitorDlg::BackupHistoryTrafficFile()
-{
-    // 确保文件已保存到磁盘
-    wstring latest_file_path = theApp.m_history_traffic_path;
-    wstring backup_file_path = latest_file_path + L".bak";
-    
-    // 检查当前文件是否存在
-    if (!CCommon::FileExist(latest_file_path.c_str()))
-    {
-        return; // 当前文件不存在，无需备份
-    }
-    
-    // 直接备份当前文件（当前文件是最新的，包含最新的数据）
-    // 备份文件可能包含"未来"的记录，但恢复时会自动清理，所以总是备份当前文件即可
-    CopyFile(latest_file_path.c_str(), backup_file_path.c_str(), FALSE);
 }
 
 void CTrafficMonitorDlg::_OnOptions(int tab, CWnd* pParent)
@@ -866,7 +859,7 @@ void CTrafficMonitorDlg::ConfigurePing(bool suspended)
 {
     const auto& settings = theApp.m_general_data;
     m_ping.Configure(suspended ? std::wstring{} : settings.PingAddress(), settings.ping_interval);
-    theApp.m_ping_delay = m_ping.Delay();
+    m_ping.Read(theApp.m_ping_history);
 }
 
 void CTrafficMonitorDlg::ApplySettings(COptionsDlg& optionsDlg)
@@ -891,6 +884,8 @@ void CTrafficMonitorDlg::ApplySettings(COptionsDlg& optionsDlg)
     theApp.m_taskbar_data = optionsDlg.m_tab2_dlg.m_data;
     {
         CSingleLock sync(&theApp.m_minitor_lib_critical, TRUE);
+        if (theApp.m_general_data.gpu_adapter != optionsDlg.m_tab3_dlg.m_data.gpu_adapter)
+            theApp.m_vram = {};
         theApp.m_general_data = optionsDlg.m_tab3_dlg.m_data;
     }
     ConfigurePing();
@@ -1417,11 +1412,14 @@ void CTrafficMonitorDlg::DoMonitorAcquisition()
         refresh_connections = refresh_connections || lost;
     }
 
+    CSingleLock history_lock(&m_history_lock, TRUE);
     //检测当前日期是否改变，如果已改变，就向历史流量列表插入一个新的日期
     SYSTEMTIME current_time;
     GetLocalTime(&current_time);
     static int last_check_day = -1;  //用于检测日期变化，重置保存状态
-    if (m_history_traffic.GetTodayTraffic().day != current_time.wDay)
+    if (m_history_traffic.GetTodayTraffic().day != current_time.wDay ||
+        m_history_traffic.GetTodayTraffic().month != current_time.wMonth ||
+        m_history_traffic.GetTodayTraffic().year != current_time.wYear)
     {
         m_history_traffic.OnDateChanged();
         theApp.m_today_up_traffic = 0;
@@ -1460,11 +1458,14 @@ void CTrafficMonitorDlg::DoMonitorAcquisition()
             unsigned __int64 change_kbytes = current_kbytes - last_today_kbytes;
             if (change_kbytes >= 10240u) // 10MB = 10240KB
             {
-                SaveHistoryTraffic();
-                last_today_kbytes = current_kbytes;
+                // One atomic snapshot also preserves the previous day across midnight.
+                if (m_history_traffic.Save())
+                    last_today_kbytes = current_kbytes;
             }
         }
     }
+
+    history_lock.Unlock();
 
     bool lite_version = false;
 #ifdef WITHOUT_TEMPERATURE
@@ -1500,8 +1501,18 @@ void CTrafficMonitorDlg::DoMonitorAcquisition()
         }
     }
 #endif
-    if (lite_version || gpu_sensors_paused || !theApp.m_general_data.IsHardwareEnable(HI_GPU))
-        m_gpu_usage_helper.GetGpuUsage(gpu_usage);
+    std::wstring gpu_preference;
+    {
+        CSingleLock sync(&theApp.m_minitor_lib_critical, TRUE);
+        gpu_preference = theApp.m_general_data.gpu_adapter;
+    }
+    auto vram = m_gpu_memory.Sample(gpu_preference);
+    const auto* adapter = m_gpu_memory.Selected();
+    if (!gpu_preference.empty() || lite_version || gpu_sensors_paused || !theApp.m_general_data.IsHardwareEnable(HI_GPU))
+    {
+        if (adapter || gpu_preference.empty())
+            m_gpu_usage_helper.GetGpuUsage(gpu_usage, adapter ? &adapter->luid : nullptr);
+    }
 
     //获取硬盘利用率
     if (lite_version /*|| is_arm64ec*/ || !theApp.m_general_data.IsHardwareEnable(HI_HDD))
@@ -1561,7 +1572,7 @@ void CTrafficMonitorDlg::DoMonitorAcquisition()
         if (!gpu_sensors_paused)
             gpu_temperature = theApp.m_pMonitor->GpuTemperature();
         main_board_temperature = theApp.m_pMonitor->MainboardTemperature();
-        if (!gpu_sensors_paused && theApp.m_general_data.IsHardwareEnable(HI_GPU))
+        if (gpu_preference.empty() && !gpu_sensors_paused && theApp.m_general_data.IsHardwareEnable(HI_GPU))
             gpu_usage = theApp.m_pMonitor->GpuUsage();
         if (!cpu_freq_acquired)
             cpu_freq = theApp.m_pMonitor->CpuFreq();
@@ -1619,6 +1630,10 @@ void CTrafficMonitorDlg::DoMonitorAcquisition()
     theApp.m_main_board_temperature = main_board_temperature;
 #endif
     theApp.m_cpu_freq = cpu_freq;
+    {
+        CSingleLock sync(&m_vram_lock, TRUE);
+        m_pending_vram = std::move(vram);
+    }
     theApp.m_gpu_usage = gpu_usage;
     theApp.m_hdd_usage = hdd_usage;
 
@@ -2072,10 +2087,8 @@ void CTrafficMonitorDlg::OnTimer(UINT_PTR nIDEvent)
 
     if (nIDEvent == TASKBAR_TIMER)
     {
-        const int delay = m_ping.Delay();
-        if (delay != theApp.m_ping_delay)
+        if (m_ping.Read(theApp.m_ping_history))
         {
-            theApp.m_ping_delay = delay;
             OnMonitorInfoUpdated(0, 0);
         }
         ++m_taskbar_timer_cnt;
@@ -2300,7 +2313,6 @@ void CTrafficMonitorDlg::OnClose()
     theApp.SaveConfig();    //退出前保存设置到ini文件
     theApp.SaveGlobalConfig();
     SaveHistoryTrafficFull();  // 退出时使用完整保存，确保所有数据都保存
-    BackupHistoryTrafficFile();
 
     if (IsTaskbarWndValid())
         m_tBarDlg->OnCancel();
@@ -2767,7 +2779,11 @@ void CTrafficMonitorDlg::OnChangeSkin()
 void CTrafficMonitorDlg::OnTrafficHistory()
 {
     // TODO: 在此添加命令处理程序代码
-    CHistoryTrafficDlg historyDlg(m_history_traffic.GetTraffics());
+    CSingleLock lock(&m_history_lock, TRUE);
+    auto snapshot = m_history_traffic.GetTraffics();
+    snapshot.front() = m_history_traffic.GetTodayTraffic();
+    lock.Unlock();
+    CHistoryTrafficDlg historyDlg(snapshot);
     historyDlg.DoModal();
 }
 
@@ -2935,7 +2951,6 @@ void CTrafficMonitorDlg::OnEndSession(BOOL bEnding)
         theApp.SaveConfig();
         theApp.SaveGlobalConfig();
         SaveHistoryTrafficFull();
-        BackupHistoryTrafficFile();
 
         if (theApp.m_debug_log)
         {
@@ -3013,6 +3028,11 @@ afx_msg LRESULT CTrafficMonitorDlg::OnTaskbarWndClosed(WPARAM wParam, LPARAM lPa
 
 afx_msg LRESULT CTrafficMonitorDlg::OnMonitorInfoUpdated(WPARAM wParam, LPARAM lParam)
 {
+    {
+        CSingleLock sync(&m_vram_lock, TRUE);
+        if (m_pending_vram.preference == theApp.m_general_data.gpu_adapter)
+            theApp.m_vram = m_pending_vram;
+    }
     if (wParam && !m_resume_attempts)
         IniConnection();
     else if (lParam && theApp.m_cfg_data.m_auto_select)

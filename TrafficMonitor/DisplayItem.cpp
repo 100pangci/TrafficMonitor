@@ -19,10 +19,10 @@ CommonDisplayItem::CommonDisplayItem(IPluginItem* item)
 bool CommonDisplayItem::operator<(const CommonDisplayItem& item) const
 {
     // Existing configurations store colors and item order by position, including plugins.
-    if (!is_plugin && item_type == TDI_PING)
-        return false;
-    if (!item.is_plugin && item.item_type == TDI_PING)
-        return true;
+    const bool appended = !is_plugin && item_type >= TDI_PING;
+    const bool other_appended = !item.is_plugin && item.item_type >= TDI_PING;
+    if (appended != other_appended)
+        return other_appended;
     if (is_plugin && !item.is_plugin)
         return false;
     else if (!is_plugin && item.is_plugin)
@@ -84,6 +84,9 @@ CString CommonDisplayItem::GetItemName() const
         case TDI_HDD_USAGE: return CCommon::LoadText(IDS_HDD_USAGE);
         case TDI_CPU_FREQ: return CCommon::LoadText(IDS_CPU_FREQ);
         case TDI_TODAY_TRAFFIC: return CCommon::LoadText(IDS_TRAFFIC_USED);
+        case TDI_GPU_MEMORY: return CCommon::LoadText(L"TXT_VRAM");
+        case TDI_GPU_MEMORY_PERCENT: return CCommon::LoadText(L"TXT_VRAM_PERCENT");
+        case TDI_PING_LOSS: return CCommon::LoadText(L"TXT_PACKET_LOSS");
         case TDI_PING: return CCommon::LoadText(L"TXT_NETWORK_DELAY");
         case TDI_UPTIME: return CCommon::LoadText(IDS_SYSTEM_UPTIME);
         default:
@@ -123,6 +126,13 @@ std::wstring CommonDisplayItem::DefaultString(bool is_main_window) const
             break;
         case TDI_TODAY_TRAFFIC:
             default_text = CCommon::LoadText(IDS_TRAFFIC_USED, _T(": "));
+            break;
+        case TDI_GPU_MEMORY:
+        case TDI_GPU_MEMORY_PERCENT:
+            default_text = L"VRAM: ";
+            break;
+        case TDI_PING_LOSS:
+            default_text = CCommon::LoadText(L"TXT_PACKET_LOSS", L": ").GetString();
             break;
         case TDI_PING:
             default_text = L"Ping: ";
@@ -189,6 +199,9 @@ const wchar_t* CommonDisplayItem::GetItemIniKeyName() const
         case TDI_TOTAL_SPEED: return L"total_speed_string";
         case TDI_CPU_FREQ: return L"cpu_freq_string";
         case TDI_TODAY_TRAFFIC: return L"today_traffic_string";
+        case TDI_GPU_MEMORY: return L"gpu_memory_string";
+        case TDI_GPU_MEMORY_PERCENT: return L"gpu_memory_percent_string";
+        case TDI_PING_LOSS: return L"ping_loss_string";
         case TDI_PING: return L"ping_string";
         case TDI_UPTIME: return L"uptime_string";
         }
@@ -280,8 +293,28 @@ CString CommonDisplayItem::GetItemValueText(bool is_main_window) const
             str_value = CCommon::KBytesToString((theApp.m_today_up_traffic + theApp.m_today_down_traffic) / 1024u);
             break;
         //开机时长
+        case TDI_GPU_MEMORY:
+            if (theApp.m_vram.valid)
+                str_value.Format(L"%.2f/%.2f%sGiB", theApp.m_vram.used / 1073741824.0,
+                    theApp.m_vram.total / 1073741824.0, cfg_data->separate_value_unit_with_space ? L" " : L"");
+            else
+                str_value = L"--";
+            break;
+        case TDI_GPU_MEMORY_PERCENT:
+            if (theApp.m_vram.valid)
+                str_value = CCommon::UsageToString(theApp.m_vram.Percent(), *cfg_data);
+            else
+                str_value = L"--";
+            break;
+        case TDI_PING_LOSS:
+            if (theApp.m_ping_history.Sent() > 0)
+                str_value.Format(L"%.1f%s", theApp.m_ping_history.Loss(), cfg_data->hide_percent ? L"" :
+                    (cfg_data->separate_value_unit_with_space ? L" %" : L"%"));
+            else
+                str_value = L"--";
+            break;
         case TDI_PING:
-            str_value = CCommon::PingToString(theApp.m_ping_delay, *cfg_data);
+            str_value = CCommon::PingToString(theApp.m_ping_history.Delay(), *cfg_data);
             break;
         case TDI_UPTIME:
             str_value = CCommon::GetSystemUpTimeString();
@@ -317,6 +350,9 @@ CString CommonDisplayItem::GetItemValueSampleText(bool is_main_window) const
         case TDI_TODAY_TRAFFIC:
             sample_str = _T("100 MB");
             break;
+        case TDI_GPU_MEMORY: sample_str = L"3.25/8.00 GiB"; break;
+        case TDI_GPU_MEMORY_PERCENT: sample_str = L"41 %"; break;
+        case TDI_PING_LOSS: sample_str = L"1.7 %"; break;
         case TDI_PING:
             sample_str = L"42 ms";
             break;
@@ -464,6 +500,9 @@ CString CommonDisplayItem::GetItemValueSampleText(bool is_main_window) const
         }
             break;
         //开机时长
+        case TDI_GPU_MEMORY: sample_str = L"88.88/88.88 GiB"; break;
+        case TDI_GPU_MEMORY_PERCENT: sample_str = L"100 %"; break;
+        case TDI_PING_LOSS: sample_str = L"100.0 %"; break;
         case TDI_PING:
             sample_str = CCommon::PingToString(888, theApp.m_taskbar_data);
             break;

@@ -11,6 +11,19 @@ This fork of [TrafficMonitor](https://github.com/zhongyang219/TrafficMonitor) is
 
 TrafficMonitor is a network monitoring software with floating window feature for Windows. It displays the current internet speed and CPU and RAM usage. There are also other capabilities like an embedded display in the taksbar, changeable display skins, and historical traffic statistics. 
 
+## V1.89
+
+- Standard and Lite now display used and total dedicated GPU memory and percentage. Choose an adapter automatically or manually in General Settings. Usage and capacity refer to the same GPU. A disconnected selection is retained. Manual selection also controls GPU utilization. Temperature still uses the existing sensor source.
+- Customize taskbar graph colors by item and save them in separate light and dark presets. Enable Ping to plot latency and display loss over the last 60 probes.
+- Fix PNG bitmap cleanup, taskbar handle access during plugin initialization, D3D10 query polling and mixed-DPI settings pages.
+- Save complete traffic snapshots atomically. If history is unreadable or incomplete, keep both files intact, run in read-only mode and try to display the backup.
+
+Select VRAM, VRAM usage, Ping or Loss in Taskbar Window Settings → Display Settings. To edit individual graph colors, enable per-item colors, click the swatch and double-click a cell in the graph column. Assign different presets for light and dark modes to keep separate palettes.
+
+XML skins can use `gpu_memory`, `gpu_memory_percent` and `ping_loss`. Older layouts can show VRAM percentage in the CPU slot. Timeouts break the latency curve. Changing targets clears the sample window.
+
+Thanks to [wang93wei](https://github.com/wang93wei/TrafficMonitor/tree/backup-master) for the VRAM and stability work and [ObnubiladO](https://github.com/wang93wei/TrafficMonitor/pull/1) for per-item graph colors.
+
 ## V1.88
 
 - Set speed precision separately for the floating window and taskbar. Keep automatic formatting or select 0 to 8 decimal places in compact and regular modes, with byte or bit units. Taskbar sizing accounts for fixed precision.

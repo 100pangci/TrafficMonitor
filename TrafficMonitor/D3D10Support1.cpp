@@ -369,11 +369,14 @@ HRESULT CD3D10DrawCallWaiter::Wait() const noexcept
             return result;
         }
     }
-    const auto start_time = std::chrono::system_clock::now();
-    using namespace std::chrono_literals;
+    // Do not spin the UI thread on a stalled device or treat S_FALSE as success.
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(1500);
     do
     {
-        result = m_p_query->GetData(NULL, 0, 0);
-    } while (result != S_FALSE && std::chrono::system_clock::now() - start_time < 1500ms);
-    return result;
+        ::Sleep(1);
+        result = m_p_query->GetData(nullptr, 0, 0);
+        if (result != S_FALSE)
+            return result;
+    } while (std::chrono::steady_clock::now() < deadline);
+    return HRESULT_FROM_WIN32(ERROR_TIMEOUT);
 }

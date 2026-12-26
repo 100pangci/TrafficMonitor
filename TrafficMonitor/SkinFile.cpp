@@ -566,9 +566,16 @@ void CSkinFile::DrawInfo(CDC* pDC, bool show_more_info)
     //如果是PNG格式背景，使用UpdateLayeredWindow函数以支持透明背景，显示项目使用GDI+绘制
     if (IsPNG())
     {
-        HDC hdcMemory = CreateCompatibleDC(pDC->GetSafeHdc());
-        HBITMAP hBitMap = CreateCompatibleBitmap(pDC->GetSafeHdc(), rect.Width(), rect.Height());
-        SelectObject(hdcMemory, hBitMap);
+        // Destruction order: Graphics, memory DC, then its bitmap.
+        CBitmap bitmap;
+        CDC memory;
+        if (rect.IsRectEmpty() || !memory.CreateCompatibleDC(pDC) ||
+            !bitmap.CreateCompatibleBitmap(pDC, rect.Width(), rect.Height()))
+            return;
+        CBitmap* previous = memory.SelectObject(&bitmap);
+        if (!previous)
+            return;
+        HBITMAP hBitMap = static_cast<HBITMAP>(bitmap.GetSafeHandle());
 
         BLENDFUNCTION bf{};
         bf.BlendOp = AC_SRC_OVER;
@@ -577,29 +584,29 @@ void CSkinFile::DrawInfo(CDC* pDC, bool show_more_info)
         bf.SourceConstantAlpha = m_alpha; // 窗口透明度最大为255，最小为0
 
         HWND hWnd = theApp.m_pMainWnd->GetSafeHwnd();
-        //绘制背景
-        CDrawCommonEx gdiplus_drawer;
-        gdiplus_drawer.Create(CDC::FromHandle(hdcMemory));
-        Gdiplus::Image* background_image{ show_more_info ? m_background_png_l : m_background_png_s };
-        gdiplus_drawer.DrawImage(background_image, CPoint(0, 0), rect.Size(), CDrawCommon::StretchMode::FILL);
-        
-        //保存完全透明的像素点
-        std::set<DrawCommonHelper::Point> alpha_points;
-        DrawCommonHelper::GetBitmapAlphaPixel(hBitMap, alpha_points);
+        {
+            //绘制背景
+            CDrawCommonEx gdiplus_drawer;
+            gdiplus_drawer.Create(&memory);
+            Gdiplus::Image* background_image{ show_more_info ? m_background_png_l : m_background_png_s };
+            gdiplus_drawer.DrawImage(background_image, CPoint(0, 0), rect.Size(), CDrawCommon::StretchMode::FILL);
 
-        //绘制显示项目
-        DrawItemsInfo(gdiplus_drawer, layout, m_font);
+            //保存完全透明的像素点
+            std::set<DrawCommonHelper::Point> alpha_points;
+            DrawCommonHelper::GetBitmapAlphaPixel(hBitMap, alpha_points);
 
-        //找出绘制显示项目前不透明，但是绘制后透明的点，并修正其alpha值
-        DrawCommonHelper::FixBitmapTextAlpha(hBitMap, m_alpha, alpha_points);
+            //绘制显示项目
+            DrawItemsInfo(gdiplus_drawer, layout, m_font);
+
+            //找出绘制显示项目前不透明，但是绘制后透明的点，并修正其alpha值
+            DrawCommonHelper::FixBitmapTextAlpha(hBitMap, m_alpha, alpha_points);
+        }
 
         SIZE sizeWindow = rect.Size();
         POINT ptSrc = { 0,0 };
-        ::UpdateLayeredWindow(hWnd, pDC->GetSafeHdc(), nullptr, &sizeWindow, hdcMemory, &ptSrc, 0, &bf, ULW_ALPHA);
+        ::UpdateLayeredWindow(hWnd, pDC->GetSafeHdc(), nullptr, &sizeWindow, memory.GetSafeHdc(), &ptSrc, 0, &bf, ULW_ALPHA);
 
-        gdiplus_drawer.GetGraphics()->ReleaseHDC(hdcMemory);
-        DeleteObject(hBitMap);
-        DeleteDC(hdcMemory);
+        memory.SelectObject(previous);
     }
     //bmp格式背景，使用gdi绘制背景和显示项目
     else
@@ -653,6 +660,9 @@ void CSkinFile::DrawItemsInfo(IDrawCommon& drawer, Layout& layout, CFont& font) 
     if (theApp.m_general_data.ping_enabled && theApp.m_main_wnd_data.ping_in_memory_slot &&
         !layout.GetItem(TDI_PING).show)
         map_str[TDI_MEMORY] = map_str[TDI_PING];
+    if (theApp.m_general_data.vram_in_cpu_slot && !layout.GetItem(TDI_GPU_MEMORY).show &&
+        !layout.GetItem(TDI_GPU_MEMORY_PERCENT).show)
+        map_str[TDI_CPU] = map_str[TDI_GPU_MEMORY_PERCENT];
 
     //获取文本颜色
     std::map<CommonDisplayItem, COLORREF> text_colors{};
@@ -689,7 +699,9 @@ void CSkinFile::DrawItemsInfo(IDrawCommon& drawer, Layout& layout, CFont& font) 
             const auto& text = iter->second;
             const bool speed = iter->first == TDI_UP || iter->first == TDI_DOWN || iter->first == TDI_TOTAL_SPEED;
             CFont fitted;
-            if (speed && theApp.m_main_wnd_data.speed_decimal_places >= 0 && rect.Width() > 0)
+            const bool fit = (speed && theApp.m_main_wnd_data.speed_decimal_places >= 0) ||
+                iter->first == TDI_GPU_MEMORY || (theApp.m_general_data.vram_in_cpu_slot && iter->first == TDI_CPU);
+            if (fit && rect.Width() > 0)
             {
                 const int width = drawer.GetTextWidth(text.GetStr());
                 LOGFONT lf{};
@@ -800,6 +812,9 @@ string CSkinFile::GetDisplayItemXmlNodeName(DisplayItem display_item)
     case TDI_CPU_FREQ:
         return "cpu_freq";
         break;
+    case TDI_GPU_MEMORY: return "gpu_memory";
+    case TDI_GPU_MEMORY_PERCENT: return "gpu_memory_percent";
+    case TDI_PING_LOSS: return "ping_loss";
     case TDI_PING:
         return "ping";
     case TDI_UPTIME:
