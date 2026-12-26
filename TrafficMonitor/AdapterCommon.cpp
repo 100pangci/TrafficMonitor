@@ -88,16 +88,9 @@ void CAdapterCommon::GetIfTableInfo(vector<NetWorkConection>& adapters, MIB_IFTA
 		adapters[i].index = index;
 		if (index != -1)		//没有匹配到任何一项时不能把index当作下标使用，否则会越界访问table[-1]
 		{
-			adapters[i].in_bytes = pIfTable->table[index].dwInOctets;
-			adapters[i].out_bytes = pIfTable->table[index].dwOutOctets;
 			adapters[i].description_2 = (const char*)pIfTable->table[index].bDescr;
 		}
-		else
-		{
-			//in_bytes和out_bytes没有默认初始值，这里必须显式清零，否则连接详情对话框会显示随机数据
-			adapters[i].in_bytes = 0;
-			adapters[i].out_bytes = 0;
-		}
+
 	}
 }
 
@@ -111,8 +104,6 @@ void CAdapterCommon::GetAllIfTableInfo(vector<NetWorkConection>& adapters, MIB_I
 		NetWorkConection connection;
 		connection.description = connection.description_2 = (const char*)pIfTable->table[i].bDescr;
 		connection.index = i;
-		connection.in_bytes = pIfTable->table[i].dwInOctets;
-		connection.out_bytes = pIfTable->table[i].dwOutOctets;
 		for (size_t j{}; j < adapters_tmp.size(); j++)
 		{
 			if (connection.description.find(adapters_tmp[j].description) != string::npos)

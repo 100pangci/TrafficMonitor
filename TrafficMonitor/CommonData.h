@@ -310,8 +310,8 @@ struct TaskBarSettingData : public PublicSettingData
     DisplayItemSet display_item{ TDI_UP, TDI_DOWN };      //任务栏窗口显示的项目
     StringSet plugin_display_item;                  //任务窗口显示的插件项目
 
-    bool show_taskbar_wnd_in_secondary_display{ false };    //是否在副显示器上显示任务栏窗口
-    int secondary_display_index{};      //在第几个副显示器上显示任务栏窗口
+    std::wstring taskbar_display_id;
+    int taskbar_display_index{ 0 };     //任务栏窗口显示在第几个显示器上（0为主显示器，其余按显示器编号依次排列）
     bool value_right_align{ false };    //数值是否右对齐
     int digits_number{ 4 };             //数据位数
     bool horizontal_arrange{ true };    //水平排列
@@ -351,7 +351,6 @@ struct TaskBarSettingData : public PublicSettingData
 struct GeneralSettingData
 {
     bool check_update_when_start{ true };
-    int update_source{};                    //更新源。0: GitHub; 1: Gitee
     bool auto_run{ false };
     bool auto_run_by_task_scheduler{ false };   //是否通过任务计划程序实现开机自启
     bool show_notify_icon{ true };    //显示通知区域图标
@@ -375,6 +374,7 @@ struct GeneralSettingData
     //语言
     LanguageInfo language;
 
+    bool pause_gpu_on_battery{};
     bool show_all_interface{ true };
 
     //CPU利用率获取方式

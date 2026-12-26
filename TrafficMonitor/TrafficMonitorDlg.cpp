@@ -382,7 +382,7 @@ void CTrafficMonitorDlg::AutoSelect()
     unsigned __int64 max_in_out_bytes{};
     unsigned __int64 in_out_bytes;
     //m_connection_selected = m_connections[0].index;
-    m_connection_selected = 0;
+    m_connection_selected = -1;
     //自动选择连接时，查找已发送和已接收字节数之和最多的那个连接，并将其设置为当前查看的连接
     for (size_t i{}; i < m_connections.size(); i++)
     {
@@ -390,27 +390,19 @@ void CTrafficMonitorDlg::AutoSelect()
         if (GetConnectIfEntry(i, if_row) && if_row.OperStatus == IfOperStatusUp)     //只选择网络状态为正常的连接
         {
             in_out_bytes = if_row.InOctets + if_row.OutOctets;
-            if (in_out_bytes > max_in_out_bytes)
+            if (m_connection_selected < 0 || in_out_bytes > max_in_out_bytes)
             {
                 max_in_out_bytes = in_out_bytes;
                 m_connection_selected = i;
             }
         }
     }
+    if (m_connection_selected < 0)
+        m_connection_selected = 0;
     theApp.m_cfg_data.m_connection_name = GetConnection(m_connection_selected).description_2;
-    m_connection_change_flag = true;
 }
 
-//重新分配并填充m_pIfTable。
-//GetIfTable的pdwSize是输入输出参数：当它返回ERROR_INSUFFICIENT_BUFFER时，会把该参数改写成“所需大小”且不填充任何数据。
-//如果把这个被改写过的值留在m_dwSize中，就会形成“声明的缓冲区大于实际分配”的失配状态，
-//下一次调用GetIfTable时它会按过大的值向较小的堆块写入，造成堆越界写，
-//最终在某个无关的free()里触发0xC0000374（STATUS_HEAP_CORRUPTION）而崩溃。
-//网卡数量可能在“探测大小”与“填充数据”之间发生变化（例如从休眠恢复后网卡陆续上线），
-//因此这里重试若干次，并且只在GetIfTable成功返回时才提交m_pIfTable和m_dwSize；
-//失败时保留原有内容不动，绝不制造失配状态。
-//注意：本函数会释放并替换 m_pIfTable，调用方必须持有 m_conn_critical
-//（目前只有 IniConnection() 调用它，已在函数入口处持锁）。
+// Only replace the enumeration snapshot after a successful read.
 bool CTrafficMonitorDlg::ReloadIfTable()
 {
     const int MAX_ATTEMPTS = 5;
@@ -421,7 +413,7 @@ bool CTrafficMonitorDlg::ReloadIfTable()
         if (p_new_table == nullptr)
             return false;
 
-        DWORD size = alloc_size;    //必须使用局部变量，不能直接传&m_dwSize
+        DWORD size = alloc_size;
         DWORD rtn = GetIfTable(p_new_table, &size, FALSE);
         if (rtn == ERROR_INSUFFICIENT_BUFFER)   //缓冲区不够，此时size已被改写为所需大小
         {
@@ -439,7 +431,6 @@ bool CTrafficMonitorDlg::ReloadIfTable()
         {
             free(m_pIfTable);
             m_pIfTable = p_new_table;
-            m_dwSize = alloc_size;  //始终记录实际分配的字节数
             return true;
         }
         free(p_new_table);  //期间网卡数量又发生了变化，重试
@@ -449,17 +440,13 @@ bool CTrafficMonitorDlg::ReloadIfTable()
 
 void CTrafficMonitorDlg::IniConnection()
 {
-    //本函数会释放并重新分配 m_pIfTable、重建 m_connections，而它可能被 UI 线程
-    //（OnPowerBroadcast 的定时器、菜单命令、OnInitDialog）与监控线程
-    //（DoMonitorAcquisition 的恢复分支）并发调用，因此必须全程持锁
     CSingleLock sync(&m_conn_critical, TRUE);
 
     //为m_pIfTable开辟所需大小的内存并填充
-    ReloadIfTable();
-    if (m_pIfTable == nullptr)
+    if (!ReloadIfTable())
         return;     //无法获取接口表，此时不做任何处理，避免后续访问空指针
 
-    //获取当前所有的连接，并保存到m_connections容器中
+    auto previous_connections = std::move(m_connections);
     if (!theApp.m_general_data.show_all_interface)
     {
         m_connections.clear();
@@ -475,6 +462,26 @@ void CTrafficMonitorDlg::IniConnection()
     else
     {
         CAdapterCommon::GetAllIfTableInfo(m_connections, m_pIfTable);
+    }
+
+    for (size_t i = 0; i < m_connections.size(); ++i)
+    {
+        MIB_IF_ROW2 row{};
+        if (!GetConnectIfEntry(static_cast<int>(i), row))
+            continue;
+        auto& adapter = m_connections[i];
+        adapter.luid = row.InterfaceLuid.Value;
+        adapter.in_bytes = row.InOctets;
+        adapter.out_bytes = row.OutOctets;
+        for (const auto& old : previous_connections)
+        {
+            if (old.luid == adapter.luid && old.in_bytes <= row.InOctets && old.out_bytes <= row.OutOctets)
+            {
+                adapter.in_bytes = old.in_bytes;
+                adapter.out_bytes = old.out_bytes;
+                break;
+            }
+        }
     }
 
     //如果在设置了“显示所有网络连接”时设置了“选择全部”，则改为“自动选择”
@@ -508,33 +515,23 @@ void CTrafficMonitorDlg::IniConnection()
         CCommon::WriteLog(log_str, (theApp.m_config_dir + L".\\connections.log").c_str());
     }
 
-    //if (m_connection_selected < 0 || m_connection_selected >= m_connections.size() || m_auto_select)
-    //  AutoSelect();
-    //选择网络连接
-    if (theApp.m_cfg_data.m_auto_select)    //自动选择
+    KillTimer(DELAY_TIMER);
+    if (theApp.m_cfg_data.m_auto_select)
     {
-        if (m_restart_cnt != -1)    //当m_restart_cnt不等于-1时，即不是第一次初始化时，需要延时5秒再重新初始化连接
-        {
-            KillTimer(DELAY_TIMER);
+        AutoSelect();
+        if (!m_resume_attempts && m_restart_cnt >= 0)
             SetTimer(DELAY_TIMER, 5000, NULL);
-        }
-        else
-        {
-            AutoSelect();
-        }
     }
-    else        //查找网络名为上次选择的连接
+    else
     {
         m_connection_selected = 0;
-        for (size_t i{}; i < m_connections.size(); i++)
-        {
+        for (size_t i = 0; i < m_connections.size(); ++i)
             if (m_connections[i].description_2 == m_connection_name_preferd)
-                m_connection_selected = i;
-        }
+                m_connection_selected = static_cast<int>(i);
+        // Do not persist a fallback adapter while the preferred device is absent.
+        if (!theApp.m_cfg_data.m_select_all && !m_connection_name_preferd.empty())
+            theApp.m_cfg_data.m_connection_name = m_connection_name_preferd;
     }
-    if (m_connection_selected < 0 || m_connection_selected >= m_connections.size())
-        m_connection_selected = 0;
-    theApp.m_cfg_data.m_connection_name = GetConnection(m_connection_selected).description_2;
 
     //根据已获取到的连接在菜单中添加相应项目
     IniConnectionMenu(theApp.m_main_menu.GetSubMenu(0)->GetSubMenu(0));      //向“选择网络连接”子菜单项添加项目
@@ -543,7 +540,6 @@ void CTrafficMonitorDlg::IniConnection()
     IniTaskBarConnectionMenu();     //初始化任务栏窗口中的“选择网络连接”子菜单项
 
     m_restart_cnt++;    //记录初始化次数
-    m_connection_change_flag = true;
 }
 
 MIB_IFROW CTrafficMonitorDlg::GetConnectIfTable(int connection_index)
@@ -566,7 +562,10 @@ bool CTrafficMonitorDlg::GetConnectIfEntry(int connection_index, MIB_IF_ROW2& if
     if_row.InterfaceIndex = GetConnectIfTable(connection_index).dwIndex;
     if (if_row.InterfaceIndex == 0)
         return false;
-    return GetIfEntry2(&if_row) == NO_ERROR;
+    if (GetIfEntry2(&if_row) != NO_ERROR)
+        return false;
+    const auto expected = m_connections[connection_index].luid;
+    return !expected || expected == if_row.InterfaceLuid.Value;
 }
 
 NetWorkConection CTrafficMonitorDlg::GetConnection(int connection_index)
@@ -673,6 +672,23 @@ void CTrafficMonitorDlg::OpenTaskBarWnd()
     m_tBarDlg->ShowWindow(SW_SHOW);
     //m_tBarDlg->ShowInfo();
     //IniTaskBarConnectionMenu();
+}
+
+void CTrafficMonitorDlg::CheckTaskbarHost()
+{
+    if (!theApp.m_cfg_data.m_show_task_bar_wnd)
+        return;
+
+    if (!IsTaskbarWndValid())
+    {
+        //任务栏窗口已经被销毁（比如宿主任务栏被系统重建），重新创建任务栏窗口
+        CloseTaskBarWnd();
+        OpenTaskBarWnd();
+        return;
+    }
+
+    //如果宿主任务栏窗口发生了变化（比如用户切换了目标显示器），则重新挂载任务栏窗口
+    m_tBarDlg->UpdateTaskbarHost();
 }
 
 void CTrafficMonitorDlg::AddNotifyIcon()
@@ -849,8 +865,8 @@ void CTrafficMonitorDlg::ApplySettings(COptionsDlg& optionsDlg)
     bool is_connections_hide_changed = (optionsDlg.m_tab3_dlg.m_data.connections_hide.data() != theApp.m_general_data.connections_hide.data());
     bool d2d_turned_on = (theApp.m_taskbar_data.disable_d2d && !optionsDlg.m_tab2_dlg.m_data.disable_d2d);
     //需要重新关闭再打开任务栏窗口的情况
-    bool taskbar_changed = (theApp.m_taskbar_data.show_taskbar_wnd_in_secondary_display != optionsDlg.m_tab2_dlg.m_data.show_taskbar_wnd_in_secondary_display
-        || theApp.m_taskbar_data.secondary_display_index != optionsDlg.m_tab2_dlg.m_data.secondary_display_index
+    bool taskbar_changed = (theApp.m_taskbar_data.taskbar_display_index != optionsDlg.m_tab2_dlg.m_data.taskbar_display_index
+        || theApp.m_taskbar_data.taskbar_display_id != optionsDlg.m_tab2_dlg.m_data.taskbar_display_id
         || theApp.m_taskbar_data.disable_d2d != optionsDlg.m_tab2_dlg.m_data.disable_d2d
         || theApp.m_taskbar_data.IsTaskbarTransparent() != optionsDlg.m_tab2_dlg.m_data.IsTaskbarTransparent()
         || theApp.m_taskbar_data.auto_set_background_color != optionsDlg.m_tab2_dlg.m_data.auto_set_background_color
@@ -859,7 +875,10 @@ void CTrafficMonitorDlg::ApplySettings(COptionsDlg& optionsDlg)
 
     theApp.m_main_wnd_data = optionsDlg.m_tab1_dlg.m_data;
     theApp.m_taskbar_data = optionsDlg.m_tab2_dlg.m_data;
-    theApp.m_general_data = optionsDlg.m_tab3_dlg.m_data;
+    {
+        CSingleLock sync(&theApp.m_minitor_lib_critical, TRUE);
+        theApp.m_general_data = optionsDlg.m_tab3_dlg.m_data;
+    }
     theApp.SendSettingsToPlugin();
 
     CGeneralSettingsDlg::CheckTaskbarDisplayItem();
@@ -1327,131 +1346,59 @@ bool CTrafficMonitorDlg::TrySampleHardware()
 
 void CTrafficMonitorDlg::DoMonitorAcquisition()
 {
-    //获取网络连接速度
-    int rtn{};
-    auto getLfTable = [&]() {
-        //本 lambda 含 __try，不能在其中定义需要析构的对象（否则触发 C2712），
-        //所以这里显式加解锁，并保证只有一个出口。
-        //持锁原因：GetIfTable 会把接口表写进 m_pIfTable 指向的缓冲区，若此时 UI 线程
-        //正在 IniConnection() 里释放并替换该缓冲区，就构成 use-after-free 写。
-        m_conn_critical.Lock();
-        //必须使用局部变量接收GetIfTable改写后的大小：失败时它会被写成“所需大小”且不填充数据，
-        //若直接传&m_dwSize，就会使m_dwSize大于m_pIfTable实际分配的字节数，
-        //导致后续调用按过大的值向较小的堆块写入，造成堆越界写
-        DWORD size = m_dwSize;
-        if (m_pIfTable != nullptr)
-        {
-            __try
-            {
-                rtn = GetIfTable(m_pIfTable, &size, FALSE);
-            }
-            __except (EXCEPTION_EXECUTE_HANDLER)
-            {
-                rtn = ERROR_INTERNAL_ERROR;
-            }
-        }
-        else
-        {
-            rtn = ERROR_INSUFFICIENT_BUFFER;    //尚未成功获取过接口表
-        }
-        m_conn_critical.Unlock();
-        if (rtn != NO_ERROR)
-        {
-            //接口数量发生了变化，或调用出现异常：丢弃已被改写的size，
-            //m_dwSize保持不变（始终等于实际分配大小），
-            //统一按ERROR_INSUFFICIENT_BUFFER处理，由后面的恢复分支调用IniConnection()重新分配
-            rtn = ERROR_INSUFFICIENT_BUFFER;
-        }
-    };
-
-    bool connection_lost{};     //选中的连接已无法获取（例如接口已被移除）
-
-    //下面这段读取 m_connections / m_connection_selected，必须持锁：若监控线程正在遍历
-    //vector 的同时 UI 线程在 IniConnection() 里 clear/push_back，vector 会重新分配并析构
-    //元素，遍历方将读到已释放的 std::string 缓冲区。
+    TrafficSampler::Snapshot counters;
+    bool refresh_connections = false;
+    bool reselect = false;
     CSingleLock conn_sync(&m_conn_critical, TRUE);
-    if (!theApp.m_cfg_data.m_select_all)        //获取当前选中连接的网速
+    const bool all = theApp.m_cfg_data.m_select_all;
+    const bool automatic = theApp.m_cfg_data.m_auto_select;
+    const bool missing = !all && !automatic && !m_connection_name_preferd.empty()
+        && GetConnection(m_connection_selected).description_2 != m_connection_name_preferd;
+    bool lost = missing || m_connections.empty();
+    auto collect = [&](int index) {
+        MIB_IF_ROW2 row{};
+        if (!GetConnectIfEntry(index, row))
+        {
+            lost = true;
+            return;
+        }
+        if (row.OperStatus == IfOperStatusUp)
+            counters[row.InterfaceLuid.Value] = {row.InOctets, row.OutOctets};
+    };
+    if (all)
     {
-        //只读取选中连接的数据，不再每次都调用GetIfTable读取所有接口的统计数据
-        MIB_IF_ROW2 if_row;
-        if (GetConnectIfEntry(m_connection_selected, if_row))
-        {
-            m_in_bytes = if_row.InOctets;
-            m_out_bytes = if_row.OutOctets;
-        }
-        else
-        {
-            m_in_bytes = 0;
-            m_out_bytes = 0;
-            connection_lost = (GetConnectIfTable(m_connection_selected).dwIndex != 0);
-        }
+        for (size_t i = 0; i < m_connections.size(); ++i)
+            collect(static_cast<int>(i));
     }
-    else        //获取全部连接的网速
+    else if (!missing)
+        collect(m_connection_selected);
+
+    const auto sample = m_sampler.Update(counters, GetTickCount64());
+    const auto cur_in_speed = sample.bytes.in;
+    const auto cur_out_speed = sample.bytes.out;
+    theApp.m_in_speed = sample.rate.in;
+    theApp.m_out_speed = sample.rate.out;
+    if (automatic && !cur_in_speed && !cur_out_speed)
     {
-        getLfTable();
-        m_in_bytes = 0;
-        m_out_bytes = 0;
-        for (size_t i{}; i < m_connections.size(); i++)
+        if (++m_zero_speed_cnt >= GetMonitorTimerCount(30))
         {
-            auto table = GetConnectIfTable(i);
-            //if (i > 0 && m_pIfTable->table[m_connections[i].index].dwInOctets == m_pIfTable->table[m_connections[i - 1].index].dwInOctets
-            //  && m_pIfTable->table[m_connections[i].index].dwOutOctets == m_pIfTable->table[m_connections[i - 1].index].dwOutOctets)
-            //  continue;       //连接列表中可能会有相同的连接，统计所有连接的网速时，忽略掉已发送和已接收字节数完全相同的连接
-            m_in_bytes += table.dwInOctets;
-            m_out_bytes += table.dwOutOctets;
+            reselect = true;
+            m_zero_speed_cnt = 0;
         }
-    }
-    conn_sync.Unlock();     //后续采集不再访问共享的连接状态，尽早释放锁
-
-    unsigned __int64 cur_in_speed{}, cur_out_speed{};       //本次监控时间间隔内的上传和下载速度
-
-    //如果发送和接收的字节数为0或上次发送和接收的字节数为0或当前连接已改变时，网速无效
-    if ((m_in_bytes == 0 && m_out_bytes == 0) || (m_last_in_bytes == 0 && m_last_out_bytes == 0) || m_connection_change_flag
-        || m_last_in_bytes > m_in_bytes || m_last_out_bytes > m_out_bytes)
-    {
-        cur_in_speed = 0;
-        cur_out_speed = 0;
     }
     else
+        m_zero_speed_cnt = 0;
+    conn_sync.Unlock();
+
+    if (m_monitor_time_cnt % GetMonitorTimerCount(3) == 0)
     {
-        cur_in_speed = m_in_bytes - m_last_in_bytes;
-        cur_out_speed = m_out_bytes - m_last_out_bytes;
-    }
-    ////如果大于1GB/s，说明可能产生了异常，网速无效
-    //if (cur_in_speed > 1073741824)
-    //  cur_in_speed = 0;
-    //if (cur_out_speed > 1073741824)
-    //  cur_out_speed = 0;
-
-    //计算两次获取网速的时间间隔
-    static ULONGLONG last_net_speed_time = 0;
-    ULONGLONG net_speed_time = CCommon::GetCurrentTimeSinceEpochMilliseconds();
-    int time_span = theApp.m_general_data.monitor_time_span;
-    if (last_net_speed_time != 0)
-        time_span = static_cast<int>(net_speed_time - last_net_speed_time);
-    last_net_speed_time = net_speed_time;
-
-    //将当前监控时间间隔的流量转换成每秒时间间隔内的流量
-    theApp.m_in_speed = static_cast<unsigned __int64>(cur_in_speed * 1000 / time_span);
-    theApp.m_out_speed = static_cast<unsigned __int64>(cur_out_speed * 1000 / time_span);
-
-    m_connection_change_flag = false;    //清除连接发生变化的标志
-
-    m_last_in_bytes = m_in_bytes;
-    m_last_out_bytes = m_out_bytes;
-
-    //处于自动选择状态时，如果连续30秒没有网速，则可能自动选择的网络不对，此时执行一次自动选择
-    if (theApp.m_cfg_data.m_auto_select)
-    {
-        if (cur_in_speed == 0 && cur_out_speed == 0)
-            m_zero_speed_cnt++;
-        else
-            m_zero_speed_cnt = 0;
-        if (m_zero_speed_cnt >= GetMonitorTimerCount(30))
+        DWORD count{};
+        if (GetNumberOfInterfaces(&count) == NO_ERROR)
         {
-            AutoSelect();
-            m_zero_speed_cnt = 0;
+            refresh_connections = m_last_interface_count != MAXDWORD && count != m_last_interface_count;
+            m_last_interface_count = count;
         }
+        refresh_connections = refresh_connections || lost;
     }
 
     //检测当前日期是否改变，如果已改变，就向历史流量列表插入一个新的日期
@@ -1503,57 +1450,6 @@ void CTrafficMonitorDlg::DoMonitorAcquisition()
         }
     }
 
-    if (rtn == ERROR_INSUFFICIENT_BUFFER)
-    {
-        IniConnection();
-        CString info = CCommon::LoadText(IDS_INSUFFICIENT_BUFFER);
-        info.Replace(_T("<%cnt%>"), CCommon::IntToString(m_restart_cnt));
-        CCommon::WriteLog(info, theApp.m_log_path.c_str());
-    }
-
-    if (m_monitor_time_cnt % GetMonitorTimerCount(3) == GetMonitorTimerCount(3) - 1)
-    {
-        //重新获取当前连接数量
-        static DWORD last_interface_num = -1;
-        DWORD interface_num;
-        GetNumberOfInterfaces(&interface_num);
-        if (last_interface_num != -1 && interface_num != last_interface_num)    //如果连接数发生变化，则重新初始化连接
-        {
-            if (theApp.m_debug_log)
-            {
-                CString info = CCommon::LoadText(IDS_CONNECTION_NUM_CHANGED);
-                info.Replace(_T("<%before%>"), CCommon::IntToString(last_interface_num));
-                info.Replace(_T("<%after%>"), CCommon::IntToString(interface_num));
-                info.Replace(_T("<%cnt%>"), CCommon::IntToString(m_restart_cnt + 1));
-                CCommon::WriteLog(info, theApp.m_log_path.c_str());
-            }
-            IniConnection();
-            last_interface_num = interface_num;
-        }
-
-        string descr;
-        descr = (const char*)GetConnectIfTable(m_connection_selected).bDescr;
-        if (descr != theApp.m_cfg_data.m_connection_name || connection_lost)
-        {
-            //写入额外的调试信息
-            if (theApp.m_debug_log)
-            {
-                CString log_str;
-                log_str = _T("连接名称不匹配：\r\n");
-                log_str += _T("IfTable description: ");
-                log_str += descr.c_str();
-                log_str += _T("\r\nm_connection_name: ");
-                log_str += theApp.m_cfg_data.m_connection_name.c_str();
-                CCommon::WriteLog(log_str, (theApp.m_config_dir + L".\\connections.log").c_str());
-            }
-
-            IniConnection();
-            CString info = CCommon::LoadText(IDS_CONNECTION_NOT_MATCH);
-            info.Replace(_T("<%cnt%>"), CCommon::IntToString(m_restart_cnt));
-            CCommon::WriteLog(info, theApp.m_log_path.c_str());
-        }
-    }
-
     bool lite_version = false;
 #ifdef WITHOUT_TEMPERATURE
     lite_version = true;
@@ -1575,8 +1471,20 @@ void CTrafficMonitorDlg::DoMonitorAcquisition()
         cpu_freq_acquired = true;
     //}
 
-    //获取GPU利用率
-    if (lite_version || !theApp.m_general_data.IsHardwareEnable(HI_GPU))
+    // On battery, release the hardware library's GPU group but keep Windows utilization.
+    bool gpu_sensors_paused = false;
+#ifndef WITHOUT_TEMPERATURE
+    {
+        CSingleLock sync(&theApp.m_minitor_lib_critical, TRUE);
+        gpu_sensors_paused = theApp.PauseGpuSensors();
+        if (theApp.m_pMonitor && gpu_sensors_paused != theApp.m_gpu_sensors_paused)
+        {
+            theApp.m_pMonitor->SetGpuEnable(theApp.m_general_data.IsHardwareEnable(HI_GPU) && !gpu_sensors_paused);
+            theApp.m_gpu_sensors_paused = gpu_sensors_paused;
+        }
+    }
+#endif
+    if (lite_version || gpu_sensors_paused || !theApp.m_general_data.IsHardwareEnable(HI_GPU))
         m_gpu_usage_helper.GetGpuUsage(gpu_usage);
 
     //获取硬盘利用率
@@ -1634,9 +1542,10 @@ void CTrafficMonitorDlg::DoMonitorAcquisition()
     if (CSingleLock sync(&theApp.m_minitor_lib_critical);
         IsTemperatureNeeded() && sync.Lock() && theApp.m_pMonitor != nullptr && TrySampleHardware())
     {
-        gpu_temperature = theApp.m_pMonitor->GpuTemperature();
+        if (!gpu_sensors_paused)
+            gpu_temperature = theApp.m_pMonitor->GpuTemperature();
         main_board_temperature = theApp.m_pMonitor->MainboardTemperature();
-        if (theApp.m_general_data.IsHardwareEnable(HI_GPU))
+        if (!gpu_sensors_paused && theApp.m_general_data.IsHardwareEnable(HI_GPU))
             gpu_usage = theApp.m_pMonitor->GpuUsage();
         if (!cpu_freq_acquired)
             cpu_freq = theApp.m_pMonitor->CpuFreq();
@@ -1722,7 +1631,7 @@ void CTrafficMonitorDlg::DoMonitorAcquisition()
     m_monitor_time_cnt++;
 
     //发送监控信息更新消息
-    SendMessage(WM_MONITOR_INFO_UPDATED);
+    PostMessage(WM_MONITOR_INFO_UPDATED, refresh_connections, reselect);
 }
 
 UINT CTrafficMonitorDlg::MonitorThreadCallback(LPVOID dwUser)
@@ -1731,11 +1640,9 @@ UINT CTrafficMonitorDlg::MonitorThreadCallback(LPVOID dwUser)
     while (true)
     {
         //获取一次监控数据
-        if (pThis->m_monitor_data_required)
+        if (pThis->m_monitor_data_required.exchange(false))
         {
             pThis->DoMonitorAcquisition();
-            //获取到监控数据后重置flag
-            pThis->m_monitor_data_required = false;
         }
         else
         {
@@ -2119,30 +2026,42 @@ void CTrafficMonitorDlg::OnTimer(UINT_PTR nIDEvent)
 
     }
 
+    if (nIDEvent == INIT_CONNECT_TIMER && m_resume_attempts)
+    {
+        IniConnection();
+        bool ready = false;
+        MIB_IF_ROW2 row{};
+        if (theApp.m_cfg_data.m_select_all)
+        {
+            for (size_t i = 0; i < m_connections.size() && !ready; ++i)
+                ready = GetConnectIfEntry(static_cast<int>(i), row) && row.OperStatus == IfOperStatusUp;
+        }
+        else if (theApp.m_cfg_data.m_auto_select || m_connection_name_preferd.empty() ||
+                 GetConnection(m_connection_selected).description_2 == m_connection_name_preferd)
+            ready = GetConnectIfEntry(m_connection_selected, row) && row.OperStatus == IfOperStatusUp;
+        if (--m_resume_attempts == 0 || ready)
+        {
+            KillTimer(INIT_CONNECT_TIMER);
+            m_resume_attempts = 0;
+            m_monitor_data_required = true;
+        }
+    }
+
     if (nIDEvent == DELAY_TIMER)
     {
-        AutoSelect();
+        if (theApp.m_cfg_data.m_auto_select)
+            AutoSelect();
         KillTimer(DELAY_TIMER);
     }
 
     if (nIDEvent == TASKBAR_TIMER)
     {
         ++m_taskbar_timer_cnt;
-        if (m_taskbar_timer_cnt % 5 == 0 && theApp.m_cfg_data.m_show_task_bar_wnd && theApp.m_taskbar_data.show_taskbar_wnd_in_secondary_display)
+        //定期检查任务栏窗口的宿主任务栏是否发生了变化
+        //（比如显示器配置发生变化后，任务栏窗口被重建，或者用户切换了目标显示器）
+        if (m_taskbar_timer_cnt % 30 == 0 && theApp.m_cfg_data.m_show_task_bar_wnd)
         {
-            static int last_taskbar_num = 0;
-            int taskbar_num = CTaskbarHelper::GetSecondaryTaskbarNum();
-            //如果副显示器的任务栏数量发生变化，则重启任务栏窗口
-            if (last_taskbar_num != taskbar_num)
-            {
-                last_taskbar_num = taskbar_num;
-                //延迟一段时间后重启任务栏窗口
-                KillTimer(RESTART_TASKBAR_TIMER);
-                SetTimer(RESTART_TASKBAR_TIMER, 500, [](HWND, UINT, UINT_PTR, DWORD) {
-                    theApp.m_pMainWnd->SendMessage(WM_REOPEN_TASKBAR_WND);
-                    ::KillTimer(theApp.m_pMainWnd->GetSafeHwnd(), RESTART_TASKBAR_TIMER);
-                });
-            }
+            CheckTaskbarHost();
         }
 
         if (IsTaskbarWndValid())
@@ -2171,6 +2090,12 @@ void CTrafficMonitorDlg::OnTimer(UINT_PTR nIDEvent)
                 m_tBarDlg->Invalidate(FALSE);
             }
         }
+    }
+
+    if (nIDEvent == CHECK_TASKBAR_HOST_TIMER)
+    {
+        KillTimer(CHECK_TASKBAR_HOST_TIMER);
+        CheckTaskbarHost();
     }
 
     if (nIDEvent == DELETE_NOTIFY_ICON_TIMER)
@@ -2284,18 +2209,6 @@ void CTrafficMonitorDlg::OnNetworkInfo()
     int connection_selected{};
     {
         CSingleLock sync(&m_conn_critical, TRUE);
-        //没有选择“统计所有连接”时，监控时不会更新m_pIfTable，因此在显示前获取一次所有接口的数据
-        if (!theApp.m_cfg_data.m_select_all)
-        {
-            bool need_reload = (m_pIfTable == nullptr);
-            if (!need_reload)
-            {
-                DWORD size = m_dwSize;
-                need_reload = (GetIfTable(m_pIfTable, &size, FALSE) != NO_ERROR);
-            }
-            if (need_reload)
-                IniConnection();
-        }
         if (m_pIfTable == nullptr)
             return;     //尚未成功获取到接口表
         connections_snapshot = m_connections;
@@ -2304,9 +2217,6 @@ void CTrafficMonitorDlg::OnNetworkInfo()
     }
     CNetworkInfoDlg aDlg(connections_snapshot, if_rows_snapshot.data(),
         static_cast<int>(if_rows_snapshot.size()), connection_selected);
-    ////向CNetworkInfoDlg类传递自启动以来已发送和接收的字节数
-    //aDlg.m_in_bytes = m_pIfTable->table[m_connections[m_connection_selected].index].dwInOctets - m_connections[m_connection_selected].in_bytes;
-    //aDlg.m_out_bytes = m_pIfTable->table[m_connections[m_connection_selected].index].dwOutOctets - m_connections[m_connection_selected].out_bytes;
     aDlg.m_start_time = m_start_time;
     aDlg.DoModal();
     //SetAlwaysOnTop(); //由于在“连接详情”对话框内设置了取消窗口置顶，所有在对话框关闭后，重新设置窗口置顶
@@ -2389,18 +2299,20 @@ BOOL CTrafficMonitorDlg::OnCommand(WPARAM wParam, LPARAM lParam)
     UINT uMsg = LOWORD(wParam);
     if (uMsg == ID_SELECT_ALL_CONNECTION)
     {
+        CSingleLock sync(&m_conn_critical, TRUE);
         theApp.m_cfg_data.m_select_all = true;
         theApp.m_cfg_data.m_auto_select = false;
-        m_connection_change_flag = true;
+        m_sampler.Reset();
     }
     //选择了“选择网络连接”子菜单中项目时的处理
     if (uMsg == ID_SELETE_CONNECTION)   //选择了“自动选择”菜单项
     {
+        CSingleLock sync(&m_conn_critical, TRUE);
         AutoSelect();
         theApp.m_cfg_data.m_auto_select = true;
         theApp.m_cfg_data.m_select_all = false;
         theApp.SaveConfig();
-        m_connection_change_flag = true;
+        m_sampler.Reset();
     }
     {
         //读取 m_connections.size() 并写入 m_connection_selected，需要持锁
@@ -2413,7 +2325,7 @@ BOOL CTrafficMonitorDlg::OnCommand(WPARAM wParam, LPARAM lParam)
             theApp.m_cfg_data.m_auto_select = false;
             theApp.m_cfg_data.m_select_all = false;
             theApp.SaveConfig();
-            m_connection_change_flag = true;
+            m_sampler.Reset();
         }
     }
 #ifdef DEBUG
@@ -3078,6 +2990,10 @@ afx_msg LRESULT CTrafficMonitorDlg::OnTaskbarWndClosed(WPARAM wParam, LPARAM lPa
 
 afx_msg LRESULT CTrafficMonitorDlg::OnMonitorInfoUpdated(WPARAM wParam, LPARAM lParam)
 {
+    if (wParam && !m_resume_attempts)
+        IniConnection();
+    else if (lParam && theApp.m_cfg_data.m_auto_select)
+        AutoSelect();
     Invalidate(FALSE);      //刷新窗口信息
 
     //更新鼠标提示
@@ -3101,6 +3017,10 @@ LRESULT CTrafficMonitorDlg::OnDisplaychange(WPARAM wParam, LPARAM lParam)
 {
     GetScreenSize();
     CheckWindowPos(true);
+    //显示器配置发生变化后（比如分辨率改变或者显示器断开重连），任务栏窗口可能会被系统重建，
+    //或者目标显示器上的任务栏会发生变化，因此延迟一段时间后再检查并重新挂载任务栏窗口
+    KillTimer(CHECK_TASKBAR_HOST_TIMER);
+    SetTimer(CHECK_TASKBAR_HOST_TIMER, 1000, nullptr);
     return 0;
 }
 
@@ -3272,40 +3192,20 @@ void CTrafficMonitorDlg::OnPluginDetailTaksbar()
 
 UINT CTrafficMonitorDlg::OnPowerBroadcast(UINT nPowerEvent, LPARAM nEventData)
 {
-    // 系统从休眠恢复
-    if (nPowerEvent == PBT_APMRESUMESUSPEND)
+    if (nPowerEvent == PBT_APMSUSPEND || nPowerEvent == PBT_APMRESUMEAUTOMATIC ||
+        nPowerEvent == PBT_APMRESUMESUSPEND || nPowerEvent == PBT_APMRESUMECRITICAL)
     {
-        //延迟一段时间后重新初始化网络连接
         KillTimer(INIT_CONNECT_TIMER);
-        static CTrafficMonitorDlg* pThis = this;
-        static int check_times = 0;
-        SetTimer(INIT_CONNECT_TIMER, 10000, [](HWND, UINT, UINT_PTR, DWORD) {
-            pThis->IniConnection();
-            check_times++;
-
-            //写入日志
-            CString info = CCommon::LoadTextFormat(IDS_RESTORE_FROM_SLEEP_LOG, {pThis->m_restart_cnt });
-            CCommon::WriteLog(info, theApp.m_log_path.c_str());
-
-            //如果连接为空，定时器继续运行，每隔一段时间重新初始化连接
-            size_t connection_count{};
-            {
-                CSingleLock sync(&pThis->m_conn_critical, TRUE);   //读取 m_connections 需要持锁
-                connection_count = pThis->m_connections.size();
-            }
-            if (connection_count == 0)
-            {
-                //超过20次，结束定时器
-                if (check_times >= 20)
-                    pThis->KillTimer(INIT_CONNECT_TIMER);
-            }
-            //成功获取到连接，结束定时器
-            else
-            {
-                pThis->KillTimer(INIT_CONNECT_TIMER);
-                check_times = 0;
-            }
-        });
+        KillTimer(DELAY_TIMER);
+        CSingleLock sync(&m_conn_critical, TRUE);
+        m_sampler.Reset();
+        m_resume_attempts = 0;
+        if (nPowerEvent != PBT_APMSUSPEND)
+        {
+            if (SetTimer(INIT_CONNECT_TIMER, 1000, nullptr))
+                m_resume_attempts = 20;
+            m_monitor_data_required = true;
+        }
     }
     return CDialog::OnPowerBroadcast(nPowerEvent, nEventData);
 }

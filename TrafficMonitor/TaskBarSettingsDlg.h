@@ -53,6 +53,7 @@ protected:
     CSpinEdit m_vertical_margin_edit;
     CSpinEdit m_net_speed_figure_max_val_edit;
     CComboBox2 m_net_speed_figure_max_val_unit_combo;
+    std::vector<std::wstring> m_display_ids;
     CComboBox2 m_displays_combo;
 
     bool m_style_modified{};
@@ -120,7 +121,6 @@ public:
     afx_msg void OnBnClickedEnableColorEmojiCheck();
     afx_msg void OnCbnSelchangeDigitNumberCombo();
     afx_msg void OnBnClickedWin11SettingsButton();
-    afx_msg void OnBnClickedTaskbarWndInSecondaryDisplayCheck();
     afx_msg void OnCbnSelchangeDisplayToShowTaskbarWndCombo();
     afx_msg void OnBnClickedUsageGraphFollowSystemCheck();
     afx_msg void OnEnChangeFontSizeEdit1();

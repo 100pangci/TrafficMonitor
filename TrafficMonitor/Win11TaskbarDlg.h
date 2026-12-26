@@ -12,6 +12,10 @@ private:
     void ResetTaskbarPos() override;
     virtual HWND GetParentHwnd() override;
 
+    int SecondaryClockWidth();
+    ULONGLONG m_clock_check{};
+    int m_clock_width{};
+    UINT m_clock_dpi{};
     HWND m_hNotify{};     //任务栏通知区域的句柄
     HWND m_hStart{};      //开始按钮的句柄
     CRect m_rcNotify;   //任务栏通知区域的矩形区域（相对于任务栏左上角）
