@@ -70,6 +70,7 @@ void CTrafficMonitorApp::LoadConfig()
     m_general_data.check_update_when_start = ini.GetBool(_T("general"), _T("check_update_when_start"), true);
     //m_general_data.allow_skin_cover_font = ini.GetBool(_T("general"), _T("allow_skin_cover_font"), true);
     //m_general_data.allow_skin_cover_text = ini.GetBool(_T("general"), _T("allow_skin_cover_text"), true);
+    m_general_data.pause_gpu_on_battery = ini.GetBool(L"general", L"pause_gpu_on_battery", false);
     m_general_data.show_all_interface = ini.GetBool(L"general", L"show_all_interface", false);
     m_general_data.cpu_usage_acquire_method = static_cast<GeneralSettingData::CpuUsageAcquireMethod>(ini.GetInt(L"general", L"cpu_usage_acquire_method", GeneralSettingData::CA_PDH));
     m_general_data.monitor_time_span = ini.GetInt(L"general", L"monitor_time_span", 1000);
@@ -177,8 +178,17 @@ void CTrafficMonitorApp::LoadConfig()
     m_taskbar_data.specify_each_item_color = ini.GetBool(L"task_bar", L"specify_each_item_color", false);
     //m_cfg_data.m_tbar_show_cpu_memory = ini.GetBool(_T("task_bar"), _T("task_bar_show_cpu_memory"), false);
     m_taskbar_data.display_item.FromInt(ini.GetInt(L"task_bar", L"tbar_display_item", DisplayItemSet{ TDI_UP, TDI_DOWN }.ToInt()));
-    m_taskbar_data.show_taskbar_wnd_in_secondary_display = ini.GetBool(L"task_bar", L"show_taskbar_wnd_in_secondary_display", false);
-    m_taskbar_data.secondary_display_index = ini.GetInt(L"task_bar", L"secondary_display_index", 0);
+    //任务栏窗口显示的显示器（0为主显示器，其余按显示器编号依次排列）
+    //如果配置文件中不存在该项，则从旧版本的配置项迁移
+    int taskbar_display_index = ini.GetInt(L"task_bar", L"taskbar_display_index", -1);
+    if (taskbar_display_index < 0)
+    {
+        bool show_in_secondary_display = ini.GetBool(L"task_bar", L"show_taskbar_wnd_in_secondary_display", false);
+        int secondary_display_index = ini.GetInt(L"task_bar", L"secondary_display_index", 0);
+        taskbar_display_index = show_in_secondary_display ? (secondary_display_index + 1) : 0;
+    }
+    m_taskbar_data.taskbar_display_index = taskbar_display_index;
+    m_taskbar_data.taskbar_display_id = ini.GetString(L"task_bar", L"taskbar_display_id", L"");
 
     //不含温度监控的版本，不显示温度监控相关项目
 #ifdef WITHOUT_TEMPERATURE
@@ -306,6 +316,7 @@ void CTrafficMonitorApp::SaveConfig()
     //ini.WriteBool(_T("general"), _T("allow_skin_cover_font"), m_general_data.allow_skin_cover_font);
     //ini.WriteBool(_T("general"), _T("allow_skin_cover_text"), m_general_data.allow_skin_cover_text);
     ini.WriteString(_T("general"), _T("language"), m_general_data.language.toConfigString());
+    ini.WriteBool(L"general", L"pause_gpu_on_battery", m_general_data.pause_gpu_on_battery);
     ini.WriteBool(L"general", L"show_all_interface", m_general_data.show_all_interface);
     ini.WriteInt(L"general", L"cpu_usage_acquire_method", m_general_data.cpu_usage_acquire_method);
     ini.WriteInt(L"general", L"monitor_time_span", m_general_data.monitor_time_span);
@@ -384,8 +395,11 @@ void CTrafficMonitorApp::SaveConfig()
     ini.WriteInt(L"task_bar", L"tbar_display_item", m_taskbar_data.display_item.ToInt());
     ini.SaveFontData(L"task_bar", m_taskbar_data.font);
     //ini.WriteBool(L"task_bar", L"task_bar_swap_up_down", m_taskbar_data.swap_up_down);
-    ini.WriteBool(L"task_bar", L"show_taskbar_wnd_in_secondary_display", m_taskbar_data.show_taskbar_wnd_in_secondary_display);
-    ini.WriteInt(L"task_bar", L"secondary_display_index", m_taskbar_data.secondary_display_index);
+    ini.WriteString(L"task_bar", L"taskbar_display_id", m_taskbar_data.taskbar_display_id);
+    ini.WriteInt(L"task_bar", L"taskbar_display_index", m_taskbar_data.taskbar_display_index);
+    //同时写入旧版本的配置项，以便降级到旧版本时依然可以正常使用
+    ini.WriteBool(L"task_bar", L"show_taskbar_wnd_in_secondary_display", m_taskbar_data.taskbar_display_index > 0);
+    ini.WriteInt(L"task_bar", L"secondary_display_index", (std::max)(0, m_taskbar_data.taskbar_display_index - 1));
 
     ini.SaveDisplayStr(L"task_bar", m_taskbar_data.disp_str);
     ini.SavePluginDisplayStr(L"plugin_display_str_taskbar_window", m_taskbar_data.disp_str);
@@ -1151,6 +1165,15 @@ void CTrafficMonitorApp::InitOpenHardwareLibInThread()
 }
 
 
+#ifndef WITHOUT_TEMPERATURE
+bool CTrafficMonitorApp::PauseGpuSensors() const
+{
+    SYSTEM_POWER_STATUS power{};
+    return m_general_data.pause_gpu_on_battery && m_general_data.IsHardwareEnable(HI_GPU)
+        && GetSystemPowerStatus(&power) && power.ACLineStatus == 0;
+}
+#endif
+
 void CTrafficMonitorApp::UpdateOpenHardwareMonitorEnableState()
 {
 #ifndef WITHOUT_TEMPERATURE
@@ -1158,7 +1181,8 @@ void CTrafficMonitorApp::UpdateOpenHardwareMonitorEnableState()
     {
         CSingleLock sync(&theApp.m_minitor_lib_critical, TRUE);
         m_pMonitor->SetCpuEnable(m_general_data.IsHardwareEnable(HI_CPU));
-        m_pMonitor->SetGpuEnable(m_general_data.IsHardwareEnable(HI_GPU));
+        m_gpu_sensors_paused = PauseGpuSensors();
+        m_pMonitor->SetGpuEnable(m_general_data.IsHardwareEnable(HI_GPU) && !m_gpu_sensors_paused);
         m_pMonitor->SetHddEnable(m_general_data.IsHardwareEnable(HI_HDD));
         m_pMonitor->SetMainboardEnable(m_general_data.IsHardwareEnable(HI_MBD));
     }

@@ -32,6 +32,35 @@ static bool GetWindowRectInParent(HWND hWnd, HWND hParent, CRect& rect)
     return true;
 }
 
+// Some secondary taskbars expose no tray HWND. Measure local time/date
+// rather than assuming the default date format and text size.
+int CWin11TaskbarDlg::SecondaryClockWidth()
+{
+    const auto now = GetTickCount64();
+    if (m_clock_width && m_clock_dpi == GetDPI() && now < m_clock_check)
+        return m_clock_width;
+    m_clock_check = now + 10000;
+    m_clock_dpi = GetDPI();
+    m_clock_width = DPI(88);
+    NONCLIENTMETRICS metrics{ sizeof(metrics) };
+    if (!SystemParametersInfo(SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0))
+        return m_clock_width;
+    CClientDC dc(this);
+    auto fontInfo = metrics.lfMessageFont;
+    fontInfo.lfHeight = MulDiv(fontInfo.lfHeight, GetDPI(), dc.GetDeviceCaps(LOGPIXELSY));
+    CFont font;
+    if (!font.CreateFontIndirect(&fontInfo))
+        return m_clock_width;
+    auto old = dc.SelectObject(&font);
+    WCHAR date[256]{}, timeText[128]{};
+    GetDateFormatW(LOCALE_USER_DEFAULT, DATE_SHORTDATE, nullptr, nullptr, date, _countof(date));
+    GetTimeFormatW(LOCALE_USER_DEFAULT, TIME_NOSECONDS, nullptr, nullptr, timeText, _countof(timeText));
+    const int width = (std::max)(dc.GetTextExtent(date).cx, dc.GetTextExtent(timeText).cx);
+    dc.SelectObject(old);
+    m_clock_width = (std::max)(m_clock_width, width + DPI(24));
+    return m_clock_width;
+}
+
 void CWin11TaskbarDlg::AdjustTaskbarWndPos(bool force_adjust)
 {
     if (m_hTaskbar == nullptr || !::IsWindow(m_hTaskbar) || m_rcTaskbar.IsRectEmpty())
@@ -95,9 +124,9 @@ void CWin11TaskbarDlg::AdjustTaskbarWndPos(bool force_adjust)
             //没有获取到通知区位置的情况
             if (m_rcNotify.IsRectEmpty())
             {
-                //Win11副屏没有通知区窗口，这里使用固定的值（88像素的系统时间区域）
+                //Win11副屏没有通知区窗口，估算系统时间区域
                 if (m_is_secondary_display)
-                    notify_x_pos = m_rcTaskbar.Width() - DPI(88);
+                    notify_x_pos = m_rcTaskbar.Width() - SecondaryClockWidth();
                 //如果不是副屏，但是仍然没有获取到通知区域的位置，使用配置文件中taskbar_right_space_win11指定的值
                 else
                     notify_x_pos = m_rcTaskbar.Width() - DPI(theApp.m_taskbar_data.taskbar_right_space_win11);

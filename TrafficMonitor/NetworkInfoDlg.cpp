@@ -49,8 +49,15 @@ void CNetworkInfoDlg::ShowInfo()
     default: temp = CCommon::LoadText(IDS_UNKNOW_CONNECTION); break;
     }
     m_info_list.SetItemText(2, 1, temp);
+    MIB_IF_ROW2 live{};
+    live.InterfaceIndex = network_info.dwIndex;
+    const auto adapter = GetConnection(m_connection_selected);
+    const bool valid = live.InterfaceIndex && GetIfEntry2(&live) == NO_ERROR
+        && (!adapter.luid || adapter.luid == live.InterfaceLuid.Value);
+    const auto received = valid ? live.InOctets : 0;
+    const auto sent = valid ? live.OutOctets : 0;
     //速度
-    temp.Format(_T("%dMbps"), network_info.dwSpeed / 1000000);
+    temp.Format(_T("%lluMbps"), (valid ? live.ReceiveLinkSpeed : network_info.dwSpeed) / 1000000);
     m_info_list.SetItemText(3, 1, temp);
     //适配器物理地址
     temp = _T("");
@@ -97,19 +104,19 @@ void CNetworkInfoDlg::ShowInfo()
     }
     m_info_list.SetItemText(8, 1, temp);
     //已接收字节数
-    temp.Format(_T("%s (%s)"), CCommon::IntToString(network_info.dwInOctets, true, true), CCommon::DataSizeToString(network_info.dwInOctets));
+    temp.Format(_T("%s (%s)"), CCommon::IntToString(received, true, true), CCommon::DataSizeToString(received));
     m_info_list.SetItemText(9, 1, temp);
     //已发送字节数
-    temp.Format(_T("%s (%s)"), CCommon::IntToString(network_info.dwOutOctets, true, true), CCommon::DataSizeToString(network_info.dwOutOctets));
+    temp.Format(_T("%s (%s)"), CCommon::IntToString(sent, true, true), CCommon::DataSizeToString(sent));
     m_info_list.SetItemText(10, 1, temp);
     //自程序启动以来已接收字节数
     unsigned __int64 in_bytes_since_start;
-    in_bytes_since_start = network_info.dwInOctets - GetConnection(m_connection_selected).in_bytes;
+    in_bytes_since_start = adapter.luid && received >= adapter.in_bytes ? received - adapter.in_bytes : 0;
     temp.Format(_T("%s (%s)"), CCommon::IntToString(in_bytes_since_start, true, true), CCommon::DataSizeToString(in_bytes_since_start));
     m_info_list.SetItemText(11, 1, temp);
     //自程序启动以来已发送字节数
     unsigned __int64 out_bytes_since_start;
-    out_bytes_since_start = network_info.dwOutOctets - GetConnection(m_connection_selected).out_bytes;
+    out_bytes_since_start = adapter.luid && sent >= adapter.out_bytes ? sent - adapter.out_bytes : 0;
     temp.Format(_T("%s (%s)"), CCommon::IntToString(out_bytes_since_start, true, true), CCommon::DataSizeToString(out_bytes_since_start));
     m_info_list.SetItemText(12, 1, temp);
 

@@ -1,6 +1,13 @@
 **[简体中文](./update_log.md) | [繁體中文](./update_log_zh-tw.md) | English**
 
 # TrafficMonitor Update log
+## V1.87.1 (2026/12/26)
+
+- Point updates, downloads, the FAQ and release notes to this GitHub fork. Remove the Gitee selector and prefer the ARM64EC package on ARM64EC.
+- Track 64-bit byte deltas per interface. Handle counter resets and invalid intervals, reset baselines after sleep, and retry the selected connection without changing a manual preference.
+- Show monitor names and resolutions. Fall back to the primary taskbar while disconnected and match the device path on reconnect. Improve DPI handling and secondary clock spacing.
+- Standard edition adds an opt-in setting to pause GPU sensors on battery. Windows performance counters still provide utilization. Hardware temperature polling for all GPUs resumes on AC power.
+
 ## V1.87 (2026/12/26)
 
 **New Features**

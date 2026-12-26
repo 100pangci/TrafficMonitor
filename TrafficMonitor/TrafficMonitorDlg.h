@@ -6,6 +6,8 @@
 #pragma comment (lib, "iphlpapi.lib")
 
 #include "NetworkInfoDlg.h"
+#include "TrafficSampler.h"
+#include <atomic>
 #include "afxwin.h"
 #include "StaticEx.h"
 #include "Common.h"
@@ -59,20 +61,12 @@ protected:
 
     vector<NetWorkConection> m_connections; //保存获取到的要显示到“选择网卡”菜单项中的所有网络连接
     MIB_IFTABLE* m_pIfTable{};
-    DWORD m_dwSize{};	//m_pIfTable实际分配的字节数。GetIfTable失败时会把所需大小写回它的size参数，
-                        //所以调用GetIfTable时必须使用局部变量，不能直接传&m_dwSize
     int m_connection_selected{ 0 }; //要显示流量的连接的序号
-    //保护 m_pIfTable / m_dwSize / m_connections / m_connection_selected 的临界区。
-    //IniConnection() 会被 UI 线程（OnPowerBroadcast 的定时器、菜单、OnInitDialog）和监控线程
-    //（DoMonitorAcquisition 的恢复分支）并发调用，而这些成员原先没有任何同步保护，
-    //并发时会产生 double-free / use-after-free，进而导致 0xC0000374 堆损坏崩溃。
-    //CRITICAL_SECTION 可重入，因此 IniConnection 内部再调用 GetConnection/AutoSelect/
-    //IniConnectionMenu 等同样加锁的函数是安全的。
+    // UI thread owns enumeration and menus. The worker samples under this lock.
     CCriticalSection m_conn_critical;
-    unsigned __int64 m_in_bytes{};        //当前已接收的字节数
-    unsigned __int64 m_out_bytes{};   //当前已发送的字节数
-    unsigned __int64 m_last_in_bytes{}; //上次已接收的字节数
-    unsigned __int64 m_last_out_bytes{};    //上次已发送的字节数
+    TrafficSampler m_sampler;
+    unsigned m_resume_attempts{};
+    DWORD m_last_interface_count{ MAXDWORD };
 
     CCPUUsage m_cpu_usage_helper;
     CPdhCpuFreq m_cpu_freq_helper;
@@ -129,7 +123,6 @@ protected:
 
     CToolTipCtrl m_tool_tips;
 
-    bool m_connection_change_flag{ false };     //如果执行过IniConnection()函数，该flag会置为true
     bool m_is_foreground_fullscreen{ false };   //指示前台窗口是否正在全局显示
     bool m_menu_popuped{ false };               //指示当前是否有菜单处于弹出状态
 
@@ -143,8 +136,8 @@ protected:
 #endif
     void DoMonitorAcquisition();    //获取一次监控信息
     static UINT MonitorThreadCallback(LPVOID dwUser);   //获取监控信息的线程函数
-    bool m_monitor_data_required{ false };          //线程中需要获取监控数据标志，当需要获取监控数据时置为true，获取到一次监控数据时置为false
-    bool m_is_thread_exit{ false }; //线程退出标志
+    std::atomic<bool> m_monitor_data_required{ false };          //线程中需要获取监控数据标志，当需要获取监控数据时置为true，获取到一次监控数据时置为false
+    std::atomic<bool> m_is_thread_exit{ false }; //线程退出标志
     CEvent m_threadExitEvent;       //用于通知主线程工作线程已退出
 public:
     void ExitMonitorThread();       //停止监控线程
@@ -165,7 +158,7 @@ protected:
     //void UpdateConnections();
     //自动选择连接
     void IniConnection();   //初始化连接
-    bool ReloadIfTable();   //重新分配并填充m_pIfTable，只在成功时提交，保证m_dwSize始终等于实际分配大小
+    bool ReloadIfTable();   //重新分配并填充m_pIfTable，只在成功时提交
 
     MIB_IFROW GetConnectIfTable(int connection_index);    //获取当前选择的网络连接的MIB_IFROW对象。connection_index为m_connections中的索引
     bool GetConnectIfEntry(int connection_index, MIB_IF_ROW2& if_row);    //使用GetIfEntry2只获取一个网络连接的数据（GetIfTable会读取所有接口的统计数据）。connection_index为m_connections中的索引
@@ -177,6 +170,9 @@ protected:
 
     void CloseTaskBarWnd(); //关闭任务栏窗口
     void OpenTaskBarWnd();  //打开任务栏窗口
+
+    //检查任务栏窗口的宿主任务栏是否发生了变化，如果发生变化则重新挂载任务栏窗口
+    void CheckTaskbarHost();
 
     void AddNotifyIcon();       //添加通知区图标
     void DeleteNotifyIcon();

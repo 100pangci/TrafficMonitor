@@ -387,6 +387,7 @@ BOOL CGeneralSettingsDlg::OnInitDialog()
     //初始化硬件监控Check box
     CheckDlgButton(IDC_CPU_CHECK, m_data.IsHardwareEnable(HI_CPU));
     CheckDlgButton(IDC_GPU_CHECK, m_data.IsHardwareEnable(HI_GPU));
+    CheckDlgButton(IDC_GPU_BATTERY, m_data.pause_gpu_on_battery);
     CheckDlgButton(IDC_HDD_CHECK, m_data.IsHardwareEnable(HI_HDD));
     CheckDlgButton(IDC_MBD_CHECK, m_data.IsHardwareEnable(HI_MBD));
 
@@ -424,6 +425,7 @@ BOOL CGeneralSettingsDlg::OnInitDialog()
     EnableDlgCtrl(IDC_MBD_TEMP_TIP_EDIT, false);
     EnableDlgCtrl(IDC_CPU_CHECK, false);
     EnableDlgCtrl(IDC_GPU_CHECK, false);
+    GetDlgItem(IDC_GPU_BATTERY)->ShowWindow(SW_HIDE);
     EnableDlgCtrl(IDC_HDD_CHECK, false);
     EnableDlgCtrl(IDC_MBD_CHECK, false);
     //EnableDlgCtrl(IDC_SELECT_HARD_DISK_COMBO, false);
@@ -517,6 +519,9 @@ void CGeneralSettingsDlg::OnOK()
     {
         MessageBox(CCommon::LoadText(IDS_LANGUAGE_CHANGE_INFO), NULL, MB_ICONINFORMATION | MB_OK);
     }
+#ifndef WITHOUT_TEMPERATURE
+    m_data.pause_gpu_on_battery = IsDlgButtonChecked(IDC_GPU_BATTERY) == BST_CHECKED;
+#endif
     m_show_all_interface_modified = (m_data.show_all_interface != theApp.m_general_data.show_all_interface);
 
     //获取数据文件保存位置的设置

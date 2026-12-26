@@ -15,6 +15,13 @@ permissions:
   contents: read
 
 jobs:
+  test:
+    name: Traffic counter regression tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: g++ -std=c++17 -Wall -Wextra -Werror tests/TrafficSamplerTest.cpp -o /tmp/traffic-test && /tmp/traffic-test
+
   build:
     name: Build ${{ matrix.edition }} ${{ matrix.arch }}
     runs-on: windows-2022
@@ -160,7 +167,7 @@ jobs:
 
   release:
     name: Create GitHub Release
-    needs: build
+    needs: [test, build]
     # A version-manifest change alone must never publish a release.
     if: >-
       startsWith(github.ref, 'refs/tags/') ||

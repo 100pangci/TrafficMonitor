@@ -103,6 +103,8 @@ public:
 #ifndef WITHOUT_TEMPERATURE
     //OpenHardwareMonitor 接口的指针
     std::shared_ptr<OpenHardwareMonitorApi::IOpenHardwareMonitor> m_pMonitor{};
+    bool m_gpu_sensors_paused{};
+    bool PauseGpuSensors() const;
 #endif // !WITHOUT_TEMPERATURE
 
     CCriticalSection m_minitor_lib_critical;        //用于访问OpenHardwareMonitor进行线程同步的临界区对象
