@@ -118,7 +118,23 @@ The method to solve this problem is:
 1. Change the save location of the configuration files to AppData directory in "Option Settings" > "General Settings" > "Configuration and data file".
 2. Delete the TrafficMonitor application files you don't need on your computer, start TrafficMonitor, open "Option Settings" > "General Settings", click "Reset autorun" button. 
 
+### Ping shows NA or an unexpected loss rate
+
+1. Enable Ping in General Settings. Choose a preset or enter an IPv4 address. The custom field does not accept hostnames. Select Ping and Loss in the taskbar display settings to keep both visible.
+2. The probe interval controls how often a request starts. It defaults to 15 seconds. Each ICMP request has a separate, fixed 500 ms timeout. A target that does not answer ICMP can show NA even when web browsing works.
+3. The loss rate uses the number of probes sent in the last 60 samples. Timeouts and unreachable hosts count as losses. A local failure to create an ICMP handle does not count as a sent probe. Changing the target or interval, or resuming from sleep, starts a new history.
+
+### GPU readings after a driver update
+
+Standard and Lite rediscover adapters automatically. After three consecutive failed samples, TrafficMonitor retries the affected counters with a backoff of up to 30 seconds between retries. Leave the app running while the driver recovers.
+
+If you selected a specific adapter, the app waits for that adapter to return. Check the list in General Settings or switch to automatic selection to allow another adapter. Only Standard in automatic mode can fall back to a hardware sensor for GPU utilization. GPU temperature comes from a separate sensor source.
+
 ### The net speed value is not fully displayed.
+
+The floating window and taskbar have independent precision settings. Try automatic formatting or reduce the fixed number of decimal places (0 to 8) in the affected window.
+
+
 Because the width of each character in different fonts is not the same, in some cases, it does appear the problem of the net speed value is not fully displayed. If this problem occurs, open "Options"-"Taskbar Window Settings", and select a larger value in the "Number of digits" drop down list.
 ### How to cancel after setting the mouse penetrate?
 Right click the TrafficMonitor icon in the notification area, uncheck the "Mouse Penetrate".
@@ -155,7 +171,7 @@ The temperature monitoring function of TrafficMonitor relies on a third-party op
 
 If LibreHardwareMonitor cannot display the temperature of the corresponding hardware, then I cannot solve this problem. You can report your problem to the author of LibreHardwareMonitor.
 
-If the latest version of LibreHardwareMonitor can display the hardware temperature normally, replace the LibreHardwareMonitorLib.dll files in the TrafficMonitor folder with the downloaded the LibreHardwareMonitorLib.dll files may solve this problem.
+If LibreHardwareMonitor shows the temperature correctly, make sure you extracted the entire Standard package for your architecture.
 
 The current version bundles LibreHardwareMonitorLib 0.9.6, which no longer uses the vulnerable WinRing0 driver and uses the PawnIO driver to read low-level hardware sensors instead. If hardware monitoring is enabled but CPU temperatures or other readings cannot be obtained, please install the PawnIO driver first: run `winget install namazso.PawnIO` in a command prompt, or download and install it from https://pawnio.eu, then restart TrafficMonitor.
 
