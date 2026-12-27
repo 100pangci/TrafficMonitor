@@ -26,7 +26,7 @@ Utilization uses Windows performance counters for the selected adapter first. In
 
 Select VRAM, VRAM usage, Ping or Loss in Taskbar Window Settings → Display Settings. To edit individual graph colors, enable per-item colors, click the swatch and double-click a cell in the graph column. Assign different presets for light and dark modes to keep separate palettes.
 
-XML skins can use `gpu_memory`, `gpu_memory_percent` and `ping_loss`. Older layouts can show VRAM percentage in the CPU slot. Timeouts break the latency curve. Changing targets clears the sample window.
+XML skins can use `gpu_memory`, `gpu_memory_percent` and `ping_loss`. Older layouts can show VRAM percentage in the CPU slot. Timeouts break the latency curve. Changing the target or probe interval clears the sample window.
 
 Thanks to [wang93wei](https://github.com/wang93wei/TrafficMonitor/tree/backup-master) for the VRAM and stability work and [ObnubiladO](https://github.com/wang93wei/TrafficMonitor/pull/1) for per-item graph colors.
 
@@ -44,7 +44,7 @@ If you encounter any problems, please [click here](./Help_en-us.md) for frequent
 
 [GitHub Actions](https://github.com/100pangci/TrafficMonitor/actions/workflows/main.yml) provides build logs and artifacts for this fork.
 
-For a build without temperature monitoring, choose a ZIP file with `Lite` in its name.
+Choose `x64`, `x86` or `arm64ec` for your system. Each architecture has two ZIP files. For example, `TrafficMonitor_V1.89.1_x64.zip` is Standard and `TrafficMonitor_V1.89.1_x64_Lite.zip` is Lite, which omits temperature monitoring.
 
 TrafficMonitor relies on the Microsoft Visual C++ operating environment. If an error prompts "Cannot find MSVC*.dll" when the program starts, please click the link below to download and install the Microsoft Visual C++ operating environment.
 
@@ -65,6 +65,8 @@ See below for the functions comparison of the two versions.
 | CPU, GPU, hard disk, mother board temperature | ✔                | ❌            |
 | CPU frequency monitoring                      | ✔                | ✔            |
 | GPU usage monitoring                          | ✔                | ✔            |
+| Dedicated GPU memory used, total and percentage | ✔ | ✔ |
+| Ping latency and packet loss | ✔ | ✔ |
 | Hard disk usage monitoring                    | ✔                | ✔            |
 | Network connection details                    | ✔                | ✔            |
 | Plug-in system                                | ✔                | ✔            |
@@ -153,7 +155,7 @@ To download the TrafficMonitor plugins, please [click here](https://github.com/z
 
 # About the hardware monitoring function
 
-For version 1.80 or later, the hardware monitoring functions (including temperature, CPU frequency, and GPU usage monitoring) have been added to TrafficMonitor. It relies on the open source library [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor). If you encounter issues using the temperature monitoring function, please [click here](./Help_en-us.md#13-about-the-temperature-monitoring-of-trafficmonitor). 
+Standard reads temperatures through [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor). Both editions use Windows performance counters for GPU utilization. See [GPU readings after a driver update](./Help_en-us.md#gpu-readings-after-a-driver-update) or [temperature troubleshooting](./Help_en-us.md#about-the-temperature-monitoring-of-trafficmonitor) for the relevant checks.
 
 It should also be noted that the temperature monitoring function is turned off by default. If users want to use the temperature monitoring function in TrafficMonitor, please go to ["Option Settings"-"General Settings"-"Hardware Monitoring"](https://github.com/zhongyang219/TrafficMonitor/wiki/选项设置#硬件监控) to enable it.
 

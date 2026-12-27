@@ -119,7 +119,23 @@ portable_mode = false
 1. 在“选项设置”>“常规设置”>“配置和数据文件”中，将配置文件的保存位置更改为Appdata目录。
 2. 删除你电脑中不需要的TrafficMonitor的程序文件，启动TrafficMonitor后，打开“选项设置”>“常规设置”，点击“重新设置开机自动运行”按钮。
 
+### Ping 显示 NA 或丢包率与预期不同
+
+1. 在常规设置里启用 Ping，选择预设目标或填写 IPv4 地址。自定义目标不接受域名。若需常驻显示，在任务栏的显示设置里勾选延迟和丢包率。
+2. 探测间隔决定多久发一次请求，默认 15 秒。每次 ICMP 请求的超时固定为 500 毫秒。目标不响应 ICMP 时，即使网页能打开，也可能显示 NA。
+3. 丢包率使用最近 60 次采样中的有效发送次数作为分母。超时和网络不可达计作丢包，本地创建 ICMP 句柄失败不会计入分母。切换目标、修改间隔或从睡眠恢复后会重新累计。
+
+### 更新显卡驱动后读数暂时消失
+
+标准版和 Lite 版均会重新识别显卡。连续三次采样失败后会按退避间隔重建相关计数器，最长间隔为 30 秒。驱动恢复后无需手动重启程序。
+
+手选显卡离线时，程序会保留选择。请在常规设置中确认该卡是否仍在列表中。要允许程序选择其他显卡，可改用自动选择。标准版只有在自动选择时才会用传感器数据补充缺失的 GPU 利用率读数。显卡温度取自独立的传感器来源。
+
 ### 网速数值显示不全。
+
+主窗口和任务栏的网速精度分别设置。可以先把对应窗口的小数位改回自动，或减少固定小数位数（0 到 8 位）。
+
+
 由于不同字体每个字符的宽度并不一样，在某些情况下，确实会出现网速数值显示不全的问题。如果出现了这样的问题，请打开“选项”——“任务栏窗口设置”，在“数据位数”下拉列表中选择一个更大的值。
 ### 设置了鼠标穿透后如何取消？
 在通知区的TrafficMonitor的图标上点击鼠标右键，去掉“鼠标穿透”的勾选即可。
@@ -177,7 +193,7 @@ portable_mode = false
 
 由于温度监控功能在某些电脑中存在一些问题，因此温度监控功能默认是关闭的，如果你要使用TrafficMonitor的温度监控功能，请到[“选项设置”-“常规设置”-“硬件监控”](https://github.com/zhongyang219/TrafficMonitor/wiki/选项设置#硬件监控)中开启。开启后，任务栏右键菜单中的“显示设置”子菜单下才会出现温度相关的项目。
 
-TrafficMonitor的温度监控功能依赖第三方开源库[LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)。如果你遇到硬件温度无法显示，或者显示的温度异常的问题，请先下载LibreHardwareMonitor，并查看LibreHardwareMonitor是否能正常显示对应的温度。如果下载的最新版LibreHardwareMonitor可以正常监控到硬件温度，则将下载的LibreHardwareMonitor文件夹中的LibreHardwareMonitorLib.dll替换掉TrafficMonitor文件夹下的LibreHardwareMonitorLib.dll文件，即可解决温度无法检测的问题。
+标准版的温度监控功能依赖第三方开源库[LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)。如果你遇到硬件温度无法显示，或者显示的温度异常的问题，请先下载LibreHardwareMonitor，并查看LibreHardwareMonitor是否能正常显示对应的温度。若单独运行时能读到温度，请检查是否下载了标准版并完整解压对应架构的发布包。
 
 当前版本已内置 LibreHardwareMonitorLib 0.9.6，不再使用存在安全风险的 WinRing0 驱动，而是使用 PawnIO 驱动读取底层硬件传感器。如果开启硬件监控后无法读取 CPU 温度等数据，请先安装 PawnIO 驱动：在命令行中执行 `winget install namazso.PawnIO`，或从 https://pawnio.eu 下载安装，然后重新启动 TrafficMonitor。
 

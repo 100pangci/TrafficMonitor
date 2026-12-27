@@ -26,7 +26,7 @@ GPU 利用率优先取自所选显卡的 Windows 性能计数器。自动选择�
 
 在“任务栏窗口设置 → 显示设置”勾选显存、显存占用率、延迟或丢包率。启用逐项图表配色后，单击旁边的色块，再双击对应的图表颜色列。启用自动适应深浅色模式并指定不同预设，即可分别保存配色。
 
-XML 皮肤可使用 `gpu_memory`、`gpu_memory_percent` 和 `ping_loss`。旧皮肤可在常规设置中让显存占用率替换 CPU 位置。Ping 超时在曲线上断开，切换目标后重新统计。
+XML 皮肤可使用 `gpu_memory`、`gpu_memory_percent` 和 `ping_loss`。旧皮肤可在常规设置中让显存占用率替换 CPU 位置。Ping 超时在曲线上断开，切换目标或调整探测间隔后重新统计。
 
 感谢 [wang93wei](https://github.com/wang93wei/TrafficMonitor/tree/backup-master) 的显存和稳定性改进思路，以及 [ObnubiladO](https://github.com/wang93wei/TrafficMonitor/pull/1) 的逐项图表配色实现。
 
@@ -44,7 +44,7 @@ XML 皮肤可使用 `gpu_memory`、`gpu_memory_percent` 和 `ping_loss`。旧皮
 
 在 [GitHub Actions](https://github.com/100pangci/TrafficMonitor/actions/workflows/main.yml) 查看本仓库的构建日志和构建产物。
 
-如不需要温度监控，请下载文件名中带有 `Lite` 的压缩包。
+按系统架构选择文件名含 `x64`、`x86` 或 `arm64ec` 的 ZIP。相同架构有两种版本，例如 `TrafficMonitor_V1.89.1_x64.zip` 是标准版，`TrafficMonitor_V1.89.1_x64_Lite.zip` 是不含温度监控的 Lite 版。
 
 TrafficMonitor依赖于Microsoft Visual C++ 运行环境，如果程序启动时提示“找不到MSVC*.dll”，请点击以下链接下载并安装Microsoft Visual C++ 运行环境。
 
@@ -65,6 +65,8 @@ TrafficMonitor依赖于Microsoft Visual C++ 运行环境，如果程序启动时
 | CPU、显卡、硬盘、主板温度监控  | ✔      | ❌      |
 | CPU频率监控 | ✔ | ✔ |
 | 显卡利用率监控                | ✔      | ✔     |
+| 专用显存用量、容量与占用率 | ✔ | ✔ |
+| Ping 延迟与丢包率 | ✔ | ✔ |
 | 硬盘利用率监控                | ✔      | ✔     |
 | 网络详细信息                  | ✔      | ✔      |
 | 插件系统                      | ✔      | ✔      |
@@ -145,7 +147,7 @@ TrafficMonitor支持将信息显示到任务栏。但是TrafficMonitor默认只�
 
 # 关于硬件监控功能
 
-从1.80版本开始，TrafficMonitor加入了硬件监控功能（包括温度监控和显卡使用率监控、CPU频率监控），它使用了第三方开源库[LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)。如果你在使用温度监控功能时遇到了问题，请[点击这里](./Help.md#13-关于trafficmonitor温度监控的问题)。
+标准版使用 [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) 读取硬件温度。两种版本都能通过 Windows 性能计数器读取 GPU 利用率。驱动更新后读数中断时，参阅[显卡监控排查](./Help.md#更新显卡驱动后读数暂时消失)。若只有温度异常，请参阅[温度监控说明](./Help.md#关于trafficmonitor温度监控的问题)。
 
 需要注意的是，温度监控功能默认是关闭的，如果你要使用TrafficMonitor的温度监控功能，请到[“选项设置”-“常规设置”-“硬件监控”](https://github.com/zhongyang219/TrafficMonitor/wiki/选项设置#硬件监控)中开启。
 
